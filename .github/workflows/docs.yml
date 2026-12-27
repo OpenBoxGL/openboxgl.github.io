@@ -23,11 +23,10 @@ jobs:
       - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # actions/setup-node@v4.2.0
         with:
           node-version: 24
-      - uses: oven-sh/setup-bun@4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5 # oven-sh/setup-bun@v2.0.1
-        with:
-          # Pinned: resolving "latest" 502s in setup-bun and took the
-          # 2026-12-27 docs deploy down twice before install even ran.
-          bun-version: 1.4.4
+      # setup-bun's download 502ed three times on 2026-12-27 (latest and
+      # pinned), failing the build before install ran. The npm package is
+      # the same bun binary through a different registry.
+      - run: npm install -g bun@1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run docs:index
       # OPENBOX_RELEASE_REPO turns on the version-currency gate's release-asset
