@@ -3,7 +3,7 @@ title: Library backups API reference
 description: Selected archive items, limits, rollback files, and restore rules.
 ---
 
-Whole-library backups are ZIP archives in `backups/` that can include settings, the library, media, plugins, themes, and extension data. This page documents items, limits, rotation, and restore safety. The implementation is `parity_backup.py` with contract coverage in `test_parity_playnite.py` and `test_parity_api.py`.
+Whole-library backups are ZIP archives in `backups/` that can include settings, the library, media, plugins, themes, and extension data. This page documents items, limits, rotation, and restore safety. The implementation is Rust, `crates/openbox-sync/src/backup.rs` (the Python `parity_backup.py` is the `OPENBOX_BACKEND=python` fallback). Archives are written in backup format 2; format 1 archives remain readable but are no longer written.
 
 ## Archive location and naming
 
@@ -28,11 +28,22 @@ Every archive contains `manifest.json`:
 {
  "items": ["library", "settings"],
  "created": "2026-08-11T12:00:00",
- "redacted_secrets": true
+ "redacted_secrets": true,
+ "format": 2,
+ "app_version": "3.2.0",
+ "state_schema": 7,
+ "library_id": "lib-...",
+ "created_by": "openbox",
+ "encryption": "none",
+ "files": [
+  {"name": "settings.json", "size": 1234, "mode": "0600", "sha256": "..."}
+ ]
 }
 ```
 
-When no items are given, the default is `["library", "settings"]` (also used by the CLI `--backup`). Backups automatically redact sensitive API keys/passwords, and local credentials are automatically preserved and remerged on restore. Unknown or empty item lists raise `"Select at least one backup item."` Item names are case-folded and deduplicated.
+Format 2 manifests carry `format`, `app_version`, `state_schema`, `library_id`, `created_by`, `encryption`, and a `files` list with the size, mode, and SHA-256 of every archived member, which restore verifies. Format 1 manifests have only `items`, `created`, and `redacted_secrets`.
+
+When no items are given, or the list is empty, the default is `["library", "settings"]` (also used by the CLI `--backup`). A list whose entries are all unknown raises `"Select at least one backup item."`; unknown names mixed with known ones are ignored. Item names are case-folded and deduplicated. Backups redact sensitive API keys and passwords from the archived settings. On restore, redacted values are remerged only from a `<data_dir>/settings.json` sidecar file, which a normal install does not have (settings live inside `library.json`), so in practice redacted credentials restore as empty and must be re-entered after a restore. Keep that in mind before treating a backup as a full credential copy.
 
 ### Plugin state in backups
 
@@ -49,7 +60,7 @@ Two plugin secrets never enter a backup:
 | Member size | 4 GiB (`MAX_BACKUP_MEMBER_BYTES`) |
 | Total expanded size | 32 GiB (`MAX_BACKUP_TOTAL_BYTES`) |
 
-Symmetric limits apply on create and restore. Symlinks anywhere in the backup sources raise `"Backup source is a symlink: ..."` / `"Backup source contains a symlink: ..."`.
+These caps are enforced when reading an archive back (restore, diff, and manifest verification), not when creating one: creating a backup from a media tree over the caps succeeds, and the resulting archive then refuses to restore. Symlinks anywhere in the backup sources raise `"Backup source is a symlink: ..."` / `"Backup source contains a symlink: ..."`.
 
 ## Rotation
 
@@ -67,7 +78,7 @@ Symmetric limits apply on create and restore. Symlinks anywhere in the backup so
 6. When `library` is restored, the current `library.json` is copied to `library.before-restore.json` first, and archived `settings.json` values are merged into the restored library's settings (so settings always come back with the library).
 7. `media`/`plugins`/`themes`/`extension_data` members are written under the data directory with mode `0o600`, rejecting symlink destinations before and after intermediate `mkdir`s.
 
-The CLI form is `openbox --backup [--items a,b]` for creation and `openbox --restore-backup <archive>`. The CLI does not implement `--keep`; the API `keep` field and the UI provide rotation. The CLI accepts any readable archive path; the API/UI restore restricts the path to the data directory or `backups/`.
+The CLI form is `openbox --web --backup [--items a,b] [--keep <n>]` for creation and `openbox --web --restore-backup <archive>` for restore (`openbox-server` with the same flags works too). Plain `openbox --backup` never reaches the server. `--keep <n>` rotates after creation, keeping the newest `n` archives; omitted or `0` means no rotation. The CLI accepts any readable archive path; the API/UI restore restricts the path to the data directory or `backups/`.
 
 ## Listing and inspection
 
@@ -83,7 +94,7 @@ The CLI form is `openbox --backup [--items a,b]` for creation and `openbox --res
 - `settings_changed`: boolean indicating whether app settings differ.
 - `summary`: counts (`added`, `removed`, `changed`).
 
-Invalid or missing archive returns `404`. This is useful for reviewing what changed since a backup before deciding whether to restore.
+A missing `archive` parameter returns `400`, an archive that does not exist returns `404`, and an unreadable or invalid archive returns `400`. This is useful for reviewing what changed since a backup before deciding whether to restore.
 
 ### Restore preview (v1.16.0+)
 

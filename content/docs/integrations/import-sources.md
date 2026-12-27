@@ -1,16 +1,16 @@
 ---
 title: Import sources
-description: Configure Steam, Heroic, Lutris, Gameyfin, ROM, and arcade imports.
+description: Configure Steam, Heroic, Epic, Lutris, Gameyfin, LaunchBox, ES-DE, ROM, and arcade imports.
 ---
 
-OpenBoxGL imports installed libraries and local files from the sources you already run on Linux, macOS, and Windows, plus native GOG Galaxy, EA app, and Ubisoft Connect installs on Windows. Each source is offered only on the platforms it supports, as noted under its heading. Every importer adds only entries that are not already present, so re-running an import never duplicates. Missing manifests, binaries, or malformed output are reported and skipped according to the source importer.
+OpenBoxGL imports installed libraries and local files from the sources you already run on Linux, macOS, and Windows, plus native Epic, GOG Galaxy, EA app, and Ubisoft Connect installs on Windows, and existing LaunchBox and ES-DE libraries through preview/apply migration imports. Each source is offered only on the platforms it supports, as noted under its heading. Every importer adds only entries that are not already present, so re-running an import never duplicates. Missing manifests, binaries, or malformed output are reported and skipped according to the source importer.
 
 ## Steam
 
 - **Manifests**: `steamapps/appmanifest_*.acf` in every Steam library folder (`~/.local/share/Steam`, `~/.steam/steam`, the Flatpak `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`, plus any library listed in `steamapps/libraryfolders.vdf`).
 - **Records**: name, platform `PC`, source `Steam`, `steam_app_id`, install dir, `store_installed`, and a launch command that prefers `steam -applaunch {app_id}`, falls back to `flatpak run com.valvesoftware.Steam -applaunch {app_id}`, then `xdg-open steam://rungameid/{app_id}`.
 - **Install state**: `store_installed` is `install_dir.is_dir()` at import time, so a manifest whose game folder is gone still imports but is marked missing. Those games show a red **Missing** badge and an **INSTALL** handoff instead of Play; installed games offer **Verify files**, which calls `POST /api/v2/game/store-action` with `action: "repair"` and opens `steam://validate/<app_id>`. A storefront scan refreshes the flag in place.
-- **Prerequisite**: one of `steam`, `flatpak`, or `xdg-open` on `PATH`, else `"Steam, Flatpak, or xdg-open is required to launch imported Steam games."`
+- **Prerequisite**: a Steam install or a URL opener, else `"Steam, the Steam Flatpak, or a URL opener is required to launch imported Steam games."`
 - `POST /api/v2/import/steam` imports installed games; the storefront catalog also reads owned app ids from `userdata/*/config/localconfig.vdf`.
 
 ## Heroic
@@ -20,8 +20,16 @@ Heroic is offered on Linux and Windows. It is not offered on macOS, where the im
 - **Manifests**: `legendaryConfig/legendary/installed.json` (Epic), `gog_store/installed.json` (GOG), `nile_config/installed.json` (Amazon) under `~/.config/heroic` or the Flatpak `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`, plus the standalone `~/.config/legendary/installed.json`.
 - **Records**: source `Epic`/`GOG`/`Amazon`, `heroic_app_id`, launch `xdg-open heroic://launch/<runner>/{heroic_app_id}`.
 - DLC records (`is_dlc`) are skipped.
-- **Prerequisite**: `xdg-open`, else `"xdg-open is required to launch imported Heroic games."`
+- **Prerequisite**: a URL opener for `heroic://` links, else `"No application is available to open Heroic links."`
 - The storefront catalog reads library caches (`store_cache/*.json`, `GamesConfig/legendary.json`) to list owned-but-uninstalled titles.
+
+## Epic (native, Windows)
+
+Epic titles can also be imported directly from the Epic Games Launcher, without Heroic. This is the **Import Epic** button in the Storefront Manager, with its own **Auto-import Epic on startup** option.
+
+- **Manifests**: `%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests\*.item` (Windows only; other platforms have no manifests to read and the import finds nothing).
+- **Records**: name, platform `PC`, source `Epic`, the Epic app id, install directory, and a direct launch path to the game's executable. Incomplete installs and records whose executable is missing are skipped.
+- **Route**: `POST /api/v2/import/epic` returns `{"added", "found"}` and merges by app id, so re-running never duplicates. Heroic's Epic (legendary) import above remains the path on Linux.
 
 ## Lutris
 
@@ -29,7 +37,7 @@ Lutris is offered on Linux only.
 
 - **Source**: `lutris --list-games --installed --json` (or `flatpak run net.lutris.Lutris --list-games --installed --json`), 30-second timeout.
 - **Records**: non-installed entries skipped; numeric `id` required. Origin tagging from the service/source fields: Xbox/Game Pass -> `Xbox`, EA app/Origin -> `EA`, Ubisoft/uPlay -> `Ubisoft`, else `Lutris`. Platform defaults to the record platform, or `Windows` for wine/winesteam runners. Cover art is discovered from Lutris coverart folders when present.
-- **Prerequisite**: `lutris` or `flatpak`, else `"Lutris or Flatpak is required to import Lutris games."` Malformed JSON raises `"Lutris returned an invalid game list."`
+- **Prerequisite**: `lutris` or its Flatpak, else `"Lutris or the Lutris Flatpak is required to import Lutris games."` Malformed JSON raises `"Lutris returned an invalid game list."`
 
 ## GOG Galaxy, EA app, and Ubisoft Connect on Windows
 
@@ -51,12 +59,12 @@ Lutris is offered on Linux only.
 ## ROM folders and executables
 
 - **Scan a folder** (Add games → Scan a folder…) scans recursively for supported extensions (see [API content and imports](/reference/api/content-and-imports/) for the full list) and adds each file, grouping multi-disc sets into an `.m3u` and ranking duplicate ROMs (preferring USA/World releases over beta/proto/demo/hack tags, and larger CHD/CUE/M3U over archives).
-- Watch folders rescanned automatically every 10 seconds while the server runs.
+- Watch folders are rescanned automatically while the server runs: every 10 seconds at first, but each rescan that imports nothing doubles the delay up to a 300-second ceiling, and a successful import resets it to 10 seconds. A newly added file can therefore wait up to five minutes.
 - A `chosen_emulators` map can install emulators from Flathub during the wizard flow.
 
 ## Arcade sets (MAME / FinalBurn Neo)
 
-- **Import**: `POST /api/v2/import/arcade` with a ROM folder and optionally a DAT/XML file. Without a DAT, MAME's own `mame -listxml` output is used (`mame` must be installed, 300 s timeout, 256 MiB cap).
+- **Import**: `POST /api/v2/import/arcade` with a ROM folder and optionally a DAT/XML file. Without a DAT, MAME's own `mame -listxml` output is used (`mame` must be installed, 60 s timeout, 256 MiB cap).
 - **Classification** from the DAT (`cloneof` and per-set ROMs compared to ZIP contents): `parent`, `merged` (clone runs from the parent archive), `split` (own archive missing parent ROMs), `non-merged` (complete own archive).
 - Launch command defaults to `mame -rompath <folder> {rom_name}` or `fbneo {path}`; an explicit `command` overrides.
 - The set type counts are returned so you can verify classification.
@@ -71,6 +79,14 @@ Lutris is offered on Linux only.
 - `POST /api/v2/import/pico8`: `.p8` and exported `.p8.png` carts, imported on the `pico8-pico8` adapter.
 - `POST /api/v2/import/msu1`: pairs a `*.msu` audio-pack folder with its sibling `.sfc`/`.smc` ROM and records `msu1: true` plus `msu_path`; a pack with no matching ROM is an error, not a game.
 - `POST /api/v2/import/whdload`: `.lha`/`.slave`/`.hdf` Amiga installs, skipping WHDLoad system drawers, on the `amiga-whdload` adapter.
+
+## LaunchBox and ES-DE (migration imports)
+
+Existing LaunchBox and ES-DE libraries migrate through a preview/apply flow rather than a one-shot import, so you review what will be added before anything is written. The entry points are **Add games > Import from LaunchBox** and **Add games > Import from ES-DE** (also in the Ctrl/Cmd+K palette), which open the import dialog on the matching tab scrolled to the section.
+
+- **LaunchBox**: point the preview at a LaunchBox platform XML file (`xml_path`, for example `/path/to/Platforms.xml`). `POST /api/v2/import/launchbox/preview` returns a reviewable plan; `POST /api/v2/import/launchbox/apply` re-reads the same `xml_path`, refuses with `409 LAUNCHBOX_STALE_PLAN` if the file changed since the preview, and merges the reviewed entries.
+- **ES-DE**: point the preview at an ES-DE `gamelist.xml` (`xml_path`, with `gamelist` accepted as an alias). `POST /api/v2/import/esde/preview` and `POST /api/v2/import/esde/apply` follow the same contract, with `409 ESDE_STALE_PLAN` for a changed gamelist.
+- Apply accepts either the full reviewed `plan` or the compact `preview_token` plus `source_digest` pair from the preview. `xml_path` is required on apply in both flows, because the source file is re-parsed and digest-checked before any write.
 
 ## Faugus Launcher
 

@@ -42,10 +42,10 @@ The same card has a **State slot** field for RetroArch save states. Enter 1–32
 - Every file is described before archiving with its size, permission mode, modification time, and SHA-256, so later previews and restores can compare content rather than timestamps.
 - Files are backed up individually; directories are walked. Files are opened without following symlinks.
 - Symlinks in save paths or in the backup directory are refused.
-- After each backup, **Save backup retention limit** (0-500, default 10) trims the oldest archives.
+- After each backup, **Save backup retention limit** (0-500, default 10) trims the oldest archives; `0` keeps all archives.
 - **Back up saves when a game session ends** creates an `on-close` archive automatically and enforces the same retention.
 
-The CLI form is `openbox --backup` for whole-library backups; per-game save backups are a UI/API operation (`POST /api/v2/saves/backup`, returned as a durable job).
+The CLI form is `openbox-server --backup` for whole-library backups; per-game save backups are a UI/API operation (`POST /api/v2/saves/backup`, returned as a durable job).
 
 ## Save Vault
 

@@ -15,7 +15,8 @@ Select a result to apply fields: name, platform, year, developer, publisher, gen
 
 After batch imports, OpenBox provides a dedicated **Metadata Match Review** queue:
 
-- **Preview Matches**: `POST /api/v2/metadata/matches/preview` queues a metadata match preview for a batch or game set; `GET /api/v2/metadata/matches/preview?preview_id=` retrieves the preview result with candidate scores and field previews.
+- **Match entire library**: the **Match entire library** button in the LaunchBox Games Database dialog scans every game in the library, regardless of active sidebar filters, after a confirmation that names the game count. Only single unique exact title + platform matches in the local database are linked automatically; ambiguous, likely, and possible matches stay in the review queue, and no online provider requests are sent. Exact matches commit in bounded batches, so cancelling keeps the batches already completed. The database must be downloaded first.
+- **Preview Matches**: `POST /api/v2/metadata/matches/preview` queues a metadata match preview for a batch (`import_batch_id`), an explicit game set (`game_ids`), or the whole library (`{"scope": "library"}`, which resolves the target ids server-side and is mutually exclusive with `game_ids` and `import_batch_id`); `GET /api/v2/metadata/matches/preview?preview_id=` retrieves the preview result with candidate scores and field previews.
 - **Inspect Candidates**: `GET /api/v2/metadata/matches/items` returns paginated candidate lists with confidence scores and field previews.
 - **Apply or Decide**:
   - `POST /api/v2/metadata/matches/decisions`: Submits per-item accept/reject decisions for matched candidates.

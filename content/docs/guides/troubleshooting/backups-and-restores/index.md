@@ -9,7 +9,7 @@ Both whole-library backups and per-game save backups validate hard before writin
 
 | Message | Cause / fix |
 | --- | --- |
-| `"Close running games before creating a backup."` | A game session is active; close games first (Running dialog). Applies to create and restore. |
+| `"Close running games before creating a backup."` | A game session is active; close games first (**Running now** > **Running Games**). Applies to create and restore. |
 | `"Backup source is a symlink: ..."` | Backup refuses symlinks anywhere in the source tree. Point the item at real files. |
 | `"Save management is disabled."` | The save-management toggle is off. Enable it under **Settings > Sessions & Saves** (save management and backups); the read routes return `{"enabled": false}` instead of failing while it is off. |
 

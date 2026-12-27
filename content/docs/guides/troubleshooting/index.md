@@ -14,12 +14,12 @@ Start with the diagnostic log and the exact visible error. **Settings > Advanced
 - Startup failures that were recovered from (a restored last-known-good backup, a library that could not be read) appear in the `startup_errors` list the library page reads at boot; check the diagnostic log for the underlying error.
 - Games that launch through Steam still go through Steam (`steam -applaunch` / `steam://`). If Steam Input or overlays do not work in Game Mode, confirm the title is a real Steam launch and that Steam Input is enabled for the OpenBox shortcut.
 - **Settings > About > Show compatibility report** (2.0) lists the library format, path mode and library root, the migration backup, the public API prefix and host channel, backup and sync format versions, and each theme's token fallbacks — the deterministic summary to paste into a report. About also carries a Buy me a coffee support link.
-- Scripted callers should target the public `/api/v2` contract ([API 2.0 changes](/reference/api/two-zero/)); unversioned `/api/*` paths still answer but are the internal layer, and `/api/v1` is off by default (`410 V1_API_DISABLED`).
+- Scripted callers should target the public `/api/v2` contract ([API 2.0 changes](/reference/api/two-zero/)). `/api/v1` and unversioned `/api/*` paths were retired in 2.1 and return `410 V1_API_REMOVED` / `410 API_VERSION_REQUIRED`.
 
 ## Big Box input and display
 
 - Pointer drag, mouse wheel, trackball, and spinner navigation are separate settings. If a wheel or trackball does nothing, check **Settings > Big Box** (`pointer_nav_enabled`, `mouse_wheel_nav`, `spinner_sensitivity`, `bigbox_wheel_speed`); a spinner that jumps too far is a sensitivity problem, not a missing input.
-- The battery indicator reads Linux sysfs through `GET /api/v2/native/battery`. It reports `present: false` on non-Linux hosts or when no battery is exposed, and shows nothing when the setting is off; the route never returns a battery path.
+- The battery indicator reads the battery on each platform through `GET /api/v2/native/battery`: Linux sysfs, `pmset` on macOS, and `GetSystemPowerStatus` on Windows. It reports `present: false` when no battery is exposed, and shows nothing when the setting is off; the route never returns a battery path.
 - Video problems usually start in **Settings > Big Box**: controls need `bigbox_video_controls`, the audio mix needs `video_bgm_mix`, and a startup video that should not repeat needs `bigbox_startup_video_loop` off. Themes may add background music and a sound pack, so silence can be a theme asset problem.
 - Hidden platforms, categories, and playlists are stored in the `bigbox_hidden_*` settings. A platform that is missing from Big Box but present in the library is usually hidden there, not deleted.
 
@@ -43,7 +43,7 @@ Start with the diagnostic log and the exact visible error. **Settings > Advanced
 - Paths with spaces stay one argument because commands are tokenized, not shell-interpolated. If the emulator needs its own quoting, add quotes around `{path}` in the profile.
 - **Archive extraction**: ZIP is handled internally; 7z/RAR need `7z` or `7zz` on PATH. Extraction fails loudly on unsafe archives (traversal, symlinks, oversized members) and never replaces a good cache with a partial one.
 - TDP limits (ryzenadj) never block a launch; check the log for `apply_perf` warnings if you expected a limit to apply. `auto` mode applies only on gamescope guests or battery-powered hosts.
-- If the game is marked running but the window is gone, the Running dialog's **Force close** (SIGKILL) ends the session; unsaved progress may be lost.
+- If the game is marked running but the window is gone, the **Running Games** dialog's **Force close** (SIGKILL) ends the session; unsaved progress may be lost.
 - Emulator settings that cannot be applied never block a launch. A missing data directory, an unwritable config, or a missing bundled shader is logged as a warning and the launch command is unchanged; check the log for `RetroArch settings could not be written` and `Plugin emulator settings`. Per-platform overrides in the Edit Emulator dialog (adapter, RetroArch core, extra arguments) take precedence over the global settings.
 
 ## State recovery
@@ -80,7 +80,7 @@ Start with the diagnostic log and the exact visible error. **Settings > Advanced
 - Per-provider tokens for IGDB, ScreenScraper, SteamGridDB, Gameyfin, and RetroAchievements are stored outside the public settings projection and only shown masked. A route that reports a provider unconfigured means no token is saved, not that the settings page lost it.
 - **Online play** opens the public RetroArch netplay lobby. No credentials are sent; a timeout, HTTP error, malformed listing, or empty result returns `{"available": false, "error": "Netplay lobby is unavailable."}` instead of raising, and successful listings are cached for 60 seconds. Copy the room address and let RetroArch make the connection.
 - Webhooks require HTTPS unless `OPENBOX_ALLOW_HTTP_WEBHOOKS=1`; loopback URLs pointing at the running server are rejected. Delivery failures appear as notifications.
-- Plugins are trusted local Python code: install only packages you trust. A failed plugin update rolls back to the previous version; removal keeps a recoverable copy and clears the plugin's settings, trust, permissions, data, credentials, and stats cache, and deletes the games it imported.
+- Plugins are trusted local code (a Python file or a native executable): install only packages you trust. A failed plugin update rolls back to the previous version; removal keeps a recoverable copy and clears the plugin's settings, trust, permissions, data, credentials, and stats cache, and deletes the games it imported.
 - Logs redact credentials, but may include game names and file paths, so review the copied log before sharing it.
 
 ## Go deeper

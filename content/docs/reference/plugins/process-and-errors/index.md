@@ -8,10 +8,10 @@ Every plugin invocation runs in a fresh child process with a JSON Lines frame on
 ## Protocol (v2)
 
 - A `.py` entry is started through `python3 -B plugin_runner_v2.py <entry>`; a native executable entry is started directly. The host writes one `{"type":"invoke", "hook": ..., "payload": ...}` frame and reads a `result`, `error`, or `cancelled` frame.
-- A plugin whose module lacks the hook function gets the input payload and echoes it back.
-- A plugin whose return value is not a dict falls back to the input payload.
+- A plugin whose module lacks the hook function gets an error frame back (`Plugin has no hook: <hook>`); there is no echo fallback.
+- A plugin whose return value is not a dict likewise gets an error frame (`Plugin result must be an object.`). The host logs the failure and skips that plugin's result.
 - Capability hooks get one optional extra round for `service_requests`: the host runs at most 8 read-only services and re-invokes the same hook once with `service_results`. A second request list is dropped with a warning.
-- Host services are versioned, read-only descriptors (`library.query`, `media.search`) requested through the runner rather than a re-invoked hook.
+- Host services are versioned, read-only descriptors (for example `library.query` and `media.search`, each `version: 1`): the host executes the requested services itself, then re-invokes the same capability hook once with `service_results`, as described above.
 - There is no persistent runner process; each hook call starts a new process. A timeout kills that process.
 
 ## Limits
@@ -39,7 +39,7 @@ The child environment is cleaned before execution:
 
 - Removed: `PYTHONPATH`, `PYTHONHOME`, `LD_PRELOAD`, `LD_LIBRARY_PATH`
 - Added: `PYTHONNOUSERSITE=1`
-- Stripped: any variable whose name contains `TOKEN`, `PASSWORD`, `SECRET`, or `API_KEY` (case-insensitive), or starts with `OPENBOX_`, `RETROACHIEVEMENTS_`, `EMUMOVIES_`, `GITHUB_`, `RA_`, `IGDB_`, or `GAMEYFIN_`
+- Stripped: any variable whose name contains (case-insensitive substring match, not only as a prefix) any of `TOKEN`, `PASSWORD`, `SECRET`, `API_KEY`, `OPENBOX_`, `RETROACHIEVEMENTS_`, `EMUMOVIES_`, `GITHUB_`, `RA_`, `IGDB_`, or `GAMEYFIN_`
 - `start_new_session=True` so the plugin runs in its own process group (and can be killed without touching the parent)
 
 ## Failure handling
@@ -55,7 +55,7 @@ The child environment is cleaned before execution:
 
 A plugin therefore cannot break a launch or a library read by crashing: worst case its changes are dropped and a warning is logged. Exceptions:
 
-- A non-dict `before_launch` return falls back to the input payload (the runner echoes it), and structurally invalid `args`/`cwd` are discarded with a warning while the host launches with the original command; only `{"cancel": true}` aborts the launch.
+- A non-dict `before_launch` return is an error frame, so that plugin is skipped, and structurally invalid `args`/`cwd` are discarded with a warning while the host launches with the original command; only `{"cancel": true}` aborts the launch.
 - `command` hook errors (bad JSON, non-object, oversized output, nonzero exit, timeout) are surfaced to the `POST /api/v2/plugins/command` caller as a `400`. The route also refuses a disabled plugin or safe mode with `"Plugin is disabled."`
 - Capability hooks follow their consumer: a `storefront` failure or malformed page raises for the catalog/import action, a `metadata` or `media` failure yields an empty candidate list so other providers still run, a `stats` failure raises for the refresh, and an `emulator` section that returns bad args/env is skipped with a warning while the launch continues. A failing optional `discovery` plugin is skipped instead of breaking the Discovery Center.
 - A returned `credentials` key is removed and logged: hooks cannot write the credential store.

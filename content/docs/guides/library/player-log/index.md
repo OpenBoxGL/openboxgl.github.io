@@ -7,7 +7,7 @@ Player's Log (ADR 0112, 3.0) has two halves: **Time Capsules**, sealed notes and
 
 ## Time Capsules
 
-Open **Player's Log** from the Tools menu, or use a game's **Seal a memory** action. A capsule has a `kind` of `note` or `question`, a body of up to 4,000 characters, and an unlock date.
+**Player's Log** is a section at the bottom of the **Play Insights** panel below the library grid; there is no Tools menu entry for it. Scroll to it there, or use a game's **Seal a memory** action (in the Details pane's **More actions**) to seal a capsule for that game. A capsule has a `kind` of `note` or `question`, a body of up to 4,000 characters, and an unlock date.
 
 - The body stays **redacted server-side** until the unlock date. `GET /api/v2/capsules` returns locked entries without their body.
 - Unlocking happens once at **local midnight** on the unlock date. The Rust server's hourly tick calls `unlock_due_capsules`; `opened_at` is durable, so a missed tick does not reopen or lose the capsule.
@@ -30,21 +30,21 @@ curl -X POST -H "X-OpenBox-Token: $TOKEN" -H "Content-Type: application/json" \
 
 `GET /api/v2/insights/milestones` returns nine deterministic milestone kinds with binary-searched crossing dates:
 
-1. Playtime total
-2. First clear
-3. RetroAchievements points
-4. Active-week streak
-5. Library age
-6. Collection size
-7. Completed games
-8. Mastered games
-9. A game-specific playtime milestone
+1. Per-game playtime (`playtime_game`)
+2. Playtime total (`playtime_total`)
+3. First clear (`first_clear`)
+4. Play sessions (`sessions`)
+5. RetroAchievements points (`ra_points`)
+6. RetroAchievements completion (`ra_complete`)
+7. Active-week streak (`streak`)
+8. Library age (`library_age`)
+9. Collection size (`collection`)
 
-The card renderer is offline and shared with Moments. It draws a **1200x630 PNG** using your active theme's tokens, so the card matches the app. Export from the milestone card or save the PNG directly.
+The card renderer is offline and shared with Moments. It draws a **1200x630 PNG** using your active theme's tokens, so the card matches the app. Use **Share PNG** on the milestone card to download it.
 
 ## State and storage
 
-`time_capsules` is a top-level `library.json` collection. Capsule bodies are not included in the public library projection while locked. Milestone cards are derived on demand; the only stored state is the capsule collection.
+`time_capsules` is a top-level `library.json` collection. Capsule bodies are not included in the public library projection while locked. Milestone cards are derived on demand; the stored state is the capsule collection plus `ui_state.milestones_seen`, the ids of milestone cards you have marked seen with **Mark all seen**.
 
 ## Related pages
 

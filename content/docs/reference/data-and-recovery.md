@@ -3,7 +3,7 @@ title: Data and recovery
 description: Understand schema version 7 state files and recovery behavior.
 ---
 
-The library is one schema-versioned JSON file with a last-known-good sidecar, cross-process locking, and atomic owner-only writes. This page documents the exact layout, the migration path, stable IDs, caps, and recovery.
+The library is one schema-versioned JSON file with a same-content sidecar copy, cross-process locking, and atomic owner-only writes. This page documents the exact layout, the migration path, stable IDs, caps, and recovery.
 
 ## File layout
 
@@ -11,8 +11,8 @@ Inside the data directory (default `~/.local/share/openbox-game-launcher`, or `O
 
 | Path | Purpose |
 | --- | --- |
-| `library.json` | The primary state: `format` (`openbox-library`), `schema_version` (7), `games`, `profiles`, `history`, `settings`, `playlists`, `queue`, `notifications`, `ui_state`, `trash`, `party_decks`, `emulator_settings`, `achievement_overrides`, `deals`, `time_capsules`, `itinerary` |
-| `library.json.bak` | Last-known-good copy, rewritten before every commit |
+| `library.json` | The primary state: `format` (`openbox-library`), `schema_version` (7), `library_id`, `created_with`, `path_mode`, `library_root`, `games`, `profiles`, `history`, `settings`, `playlists`, `queue`, `notifications`, `ui_state`, `active_sessions`, `trash`, `party_decks`, `emulator_settings`, `achievement_overrides`, `deals`, `time_capsules`, `itinerary` |
+| `library.json.bak` | Copy of the newest commit, written just before the primary is replaced. After a successful commit it holds the same content as `library.json`, not the previous state |
 | `library.json.snapshots/` | Rolling snapshots of the last 5 committed states, kept as timestamped JSON copies for point-in-time recovery |
 | `.library.json.lock` | Cross-process `flock` lock coordinating concurrent writers |
 | `sessions.json` | Active sessions mirrored out of the library (format 1) for crash recovery; reconciled at startup and removed when no sessions remain |
@@ -32,10 +32,10 @@ The Rust `JsonStateStore` (`crates/openbox-store/src/json_store.rs`) commits lik
 
 1. Serialize with compact JSON when the pretty-printed payload exceeds 1 MiB (`COMPACT_JSON_THRESHOLD`) or the library exceeds 500 games; pretty-printed below it; always write a trailing newline.
 2. Write to a temp file in the same directory, `fsync` it, chmod `0o600`.
-3. Staged atomic backup: write to temporary backup file and `os.replace` over `library.json.bak`, chmod `0o600`.
+3. Staged atomic backup: copy the new temp file to a temporary backup file and rename it over `library.json.bak`, chmod `0o600`. The backup therefore holds the new commit's content, not the state being replaced.
 4. `os.replace` the primary temp over `library.json`, chmod `0o600`, then `fsync` the directory.
 
-Every read and write happens under the file lock, so two OpenBoxGL processes (Web UI and native UI) can share one library safely. The last writer wins per transaction, not per file. Loaded state is deep-copied per request, so callers cannot mutate the cache by accident.
+Every read and write happens under the file lock, so two OpenBoxGL processes (Web UI and native UI) can share one library safely. The last writer wins per transaction, not per file. Read-only loads share one cached snapshot (`Arc<Value>`) instead of copying per request; a caller that needs to mutate state gets its own clone, so the cache cannot be mutated by accident.
 
 ## Schema versions and migration
 
@@ -92,7 +92,7 @@ Recovery (`/api/v2/state/recover` or `recover_state()`) requires authentication 
 - If the backup is also unusable: `"The last-known-good state is also unusable: <bak path>"`
 - Otherwise the backup is normalized, written through the same atomic path, and the API returns `{"ok": true, "games": <count>}`.
 
-The `.bak` is always at least as fresh as the primary commit that preceded the last write, because it is written before the swap.
+Because `.bak` is a copy of the newest commit rather than the previous primary, recovery from `.bak` protects against a corrupt or truncated `library.json`, not against a bad edit that committed successfully. For that, use the rolling snapshots below, which keep earlier committed states.
 
 ### Dry-run and snapshots
 

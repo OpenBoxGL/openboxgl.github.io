@@ -10,8 +10,7 @@ Start with the diagnostic log and the exact visible error. **Settings > Advanced
 The native window renders the same UI as the web UI; both are served by the loopback server on `127.0.0.1` at a random port. The port and token are written to `<data-dir>/server.port` and `<data-dir>/server.token`. If the native window shows "Could not reach the OpenBox server", the server child did not start or exited; run `openbox` from a terminal to read the error.
 
 - When WebKitGTK is missing, `openbox` prints an install hint and falls back to a chrome-less app window (then your default browser). Install `libwebkit2gtk-4.1-dev` (Debian/Ubuntu) or `webkit2gtk-4.1` (Fedora) for the native window.
-- `openbox --web` forces the loopback web UI in a browser instead of the native window.
-- `openbox --web` starts the Rust server without opening a native window; open the printed `http://127.0.0.1:PORT/?token=...` URL yourself.
+- `openbox --web` starts the Rust server and opens the loopback web UI in a browser instead of the native window. The URL printed to the terminal is tokenless (`http://127.0.0.1:PORT/`); the browser OpenBox opens is given the token itself. With `--no-browser`, no browser is opened: read the token from `<data-dir>/server.token` (API callers send it as the `X-OpenBox-Token` header) rather than expecting it in the printed URL, and do not put the token in a URL you share or log.
 
 ## Nothing starts at all
 

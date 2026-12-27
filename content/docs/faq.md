@@ -26,19 +26,19 @@ Linux stays the primary distro-integration target. See [Installation](/install/)
 
 ## What are the requirements?
 
-The runtime is dependency-free on every platform: standard library only (plus `ctypes` on Windows), no `pip install`, no `requirements.txt`, and no virtualenv.
+Packaged builds ship the native Rust `openbox-server` with zero bundled Python: no `pip install`, no `requirements.txt`, and no virtualenv. Python 3.11 or newer is needed only to verify a Windows or macOS installer download, to run `.py` plugins, or to run the Python source fallback (`OPENBOX_BACKEND=python`) from a source checkout. Launching a packaged build never needs Python.
 
 | Platform | Install | Requirements |
 | --- | --- | --- |
 | Linux | AppImage, Flatpak, or source | Rust 1.92+ for source builds; no Python in packaged builds; WebKitGTK for the native window |
-| Windows | Signed portable package via `install.ps1` | Windows x86_64 or ARM64, Windows PowerShell 5.1; the WebView2 runtime for the native window (present on Windows 11 and most Windows 10 systems) |
+| Windows | Signed portable package via `install.ps1` | Windows x86_64 or ARM64, Windows PowerShell 5.1; Python 3.11+ for the installer's signature verification (not to launch the portable build); the WebView2 runtime for the native window (present on Windows 11 and most Windows 10 systems) |
 | macOS | Signed universal app bundle via `install-macos.sh`, or source | macOS 11 or newer on Apple Silicon or Intel; `python3` 3.11+ on `PATH` for the installer; WKWebView is built into macOS |
 
 ## Does OpenBox run on Windows?
 
 Yes, since 1.13.0. Windows x86_64 and ARM64 install from the signed portable package using the published `install.ps1`, which verifies the release key, the archive checksum, and its Ed25519 signature before extracting to `%LOCALAPPDATA%\OpenBox`.
 
-The launchers `openbox.cmd` and `openbox.ps1` start the app; `--web` forces the browser app window. The native window is WebView2: the portable install ships `native_host.exe` compiled, and a source checkout either drops in the released `OpenBox-x86_64-windows-native-host.exe` as `native_host.exe` or builds it with `powershell -File scripts/build_native_host_windows.ps1` (MSVC toolchain with the C++ workload). Until that binary exists, the launchers open the same UI in a browser app window, so Windows works out of the box either way. Python is found as `python.exe` / `py.exe` on PATH or via `OPENBOX_PYTHON`.
+The launchers `openbox.cmd` and `openbox.ps1` start the app; `--web` forces the browser app window. The native window is WebView2: the portable install ships `native_host.exe` compiled, and a source checkout either drops in the released `OpenBox-x86_64-windows-native-host.exe` as `native_host.exe` or builds it with `powershell -File scripts/build_native_host_windows.ps1` (MSVC toolchain with the C++ workload). Until that binary exists, the launchers open the same UI in a browser app window, so Windows works out of the box either way. Python is not needed to launch the portable build. Where Python is needed (the installer's signature verification, `.py` plugins, or the source fallback), it is found as `python.exe` / `py.exe` on PATH or via `OPENBOX_PYTHON`, and must be 3.11 or newer.
 
 Windows gains the same adapters and launch tooling as Linux, because every bundled emulator definition carries its Windows executable name. macOS works the same way for the 37 definitions that name a macOS build (`native_exe_macos`). These stay Linux-only: gamescope and Steam Game Mode, AppImage and Flatpak packaging, XDG desktop entries, `sudo make install`, Steam Deck / handheld tuning, and Flathub-aware emulator management. See [Windows](/windows/) and [macOS](/macos/).
 
@@ -82,15 +82,15 @@ Yes. The AppImage works on SteamOS and Bazzite, and `--game-mode` runs OpenBox a
 
 ## How do I update OpenBox?
 
-The AppImage updates in place through the built-in updater, which verifies the release key, checksum, and signature and only offers the artifact matching the running architecture. Windows and macOS update by re-running the new release's installer.
+The AppImage updates in place through the built-in updater, which verifies the release key, checksum, and signature and only offers the artifact matching the running architecture. Windows and macOS update by re-running the new release's installer; the built-in update check can tell you a release exists, but it does not install it on those platforms.
 
 Windows updates re-run the new release's `install.ps1`; it verifies the archive and keeps the previous tree at `<InstallDir>\share\openbox.previous`.
 
-macOS updates use the same verification. They replace the app bundle after OpenBox exits, keep `OpenBox.app.previous` for rollback, and are refused while a game is running.
+macOS updates re-run the new release's `install-macos.sh` with `--replace`. The in-app updater does not install updates on macOS. Quit OpenBox first: the installer deletes the old `OpenBox.app` in `~/Applications` and installs the verified new bundle in its place, and it keeps no `OpenBox.app.previous` copy, so there is no automatic rollback. Your library data in `~/Library/Application Support/openbox-game-launcher` is untouched.
 
 ## Do I need Wine or Proton?
 
-OpenBox does not require Wine or Proton on any platform. On Windows, games run natively. On Linux, Windows-only titles run through the compatibility layer you already use, such as Steam Play or a Lutris Wine profile, and OpenBox launches them through that client. The Wine and Proton manager is Linux-only. OpenBox itself stays standard-library-only and bundles no compatibility layer of its own.
+OpenBox does not require Wine or Proton on any platform. On Windows, games run natively. On Linux, Windows-only titles run through the compatibility layer you already use, such as Steam Play or a Lutris Wine profile, and OpenBox launches them through that client. The Wine and Proton manager is Linux-only. OpenBox itself bundles no compatibility layer of its own.
 
 ## Can I script or automate it?
 
@@ -100,9 +100,9 @@ Yes. A token-authenticated REST API covers library, launch, saves, backups, them
 
 OpenBox is an independent open-source project. It is not affiliated with LaunchBox, Unbroken Software, LLC, or the Openbox window manager. Those names appear only to describe compatibility and comparison boundaries. See [Legal and trademarks](/policies/legal-and-trademarks/).
 
-## What's new in 1.11 through 2.0?
+## What's new in 1.11 through 3.2?
 
-**1.19 (Platform parity):** one capability contract decides every platform-specific control. **3.0:** library format 7, `/api/v2` as the public contract, the portable library, backup format 2, plugin API v2, and the Windows ARM64 lane — see the [changelog](/changelog/).
+**3.2 (Pick Up & Play):** a pinned Continue shelf with quit reminders and Moment bookmarks on desktop and in Big Box, session tracking past early-exiting launchers, on-close Save Vault and ZIP backups running natively in `openbox-server`, verified Quick Resume checkpoints for RetroArch and MAME, direct **Add games > Import from LaunchBox** and **Import from ES-DE** entry points, and **Match entire library** at 50,000-game scale. It also corrects 3.1.0 defects, including on-close backups and Quick Resume capture not running in the Rust server. **3.1 (Hardened Rust Core, Cleaner Tree):** the Rust scheduler and CLI flags wired up, Windows process-tree pause and resume, and a consolidated repository tree. **3.0 (The Rust-y Box):** the native Rust `openbox-server` replaces the Python backend in packaged builds with zero bundled CPython, formal scale graduates to 50,000 games, and Save Vault, Achievement Trail, Deal Radar, Player's Log, and Backlog Itinerary ship. **2.1:** the 2.0 contracts made permanent (`/api/v2` only, backup format 2 writes only). **2.0:** library format 7, `/api/v2` as the public contract, the portable library, backup format 2, plugin API v2, and the Windows ARM64 lane. **1.19 (Platform parity):** OpenBox on macOS, and one capability contract decides every platform-specific control. See the [changelog](/changelog/).
 
 **1.11 (Every Second Counts):** Quick Resume, Moments, clips/reels, Time Machine, Backlog Radio, Arcade Room/Museum kiosk, Household, Steam Bridge, ES-DE migration, SteamGridDB artwork, and local launcher trophies — see [API 1.11 additions](/reference/api/one-eleven/). **1.12 (Living Library):** smart collections, per-game Story timelines, per-game `launch_env`/`launch_confirm`, opt-in weekly backups, SQLite self-enable at 5,000 games, palette recents, and the Living Library overview on the [home page](/) — see [API 1.12 additions](/reference/api/one-twelve/). **1.13 (Windows support):** Windows x86_64 with the signed portable `install.ps1`, a WebView2 native window shipped compiled in the portable install, the same updater verification on Windows, and Windows executable names in every bundled emulator definition — see [Windows](/windows/) and the [release notes](/changelog/). Linux fixes in 1.13: process liveness no longer uses `os.kill(pid, 0)`, stored references use POSIX separators on Windows, and the metadata database closes cached SQLite handles before replacing the file.
 

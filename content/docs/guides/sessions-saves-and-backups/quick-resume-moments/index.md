@@ -3,22 +3,27 @@ title: Quick Resume, Moments, and Record That
 description: Resume supported emulator sessions, capture play moments, and save local clips and reels.
 ---
 
-OpenBox 1.11 keeps the context around a session close to the game. **Quick Resume** restores a stored emulator state where the selected adapter supports it; **Moments** bookmark a point in a session; and **Record That** saves a replay-buffer clip or a screenshot fallback.
+OpenBox keeps the context around a session close to the game. **Quick Resume** restores a verified emulator checkpoint where the selected adapter supports capture; **Moments** bookmark a point in a session, including note-only quit reminders for games with no checkpoint; and **Record That** saves a replay-buffer clip or a screenshot fallback.
 
 ## Quick Resume
 
-Quick Resume is capability-aware. When a launch adapter has a `state` definition, OpenBox can capture a state at the end of a session and show a **Resume** action in the game detail surface. The state is stored locally under the data directory and is fingerprinted with the adapter/emulator information that produced it.
+Quick Resume is capability-aware, and capture support is narrower than the list of adapters that merely declare a state file. Only three bundled adapter families declare an automatic capture template: **RetroArch**, **MAME**, and **ScummVM**. Of those, the verified checkpoint pair is **RetroArch and MAME**: normal Play arms capture, a clean exit promotes a SHA-256-verified rolling checkpoint under `<data-dir>/resume_states/`, and **Resume checkpoint** loads the exact checkpoint selected. Dolphin, DuckStation, PCSX2, PPSSPP, and RPCS3 declare load-only state templates with no capture template, so OpenBox does not automatically capture a checkpoint for them. Cemu, Eden, melonDS, Vita3K, xemu, and Xenia declare `state: none`. Games without capture can still use Moments notes and screenshots, quit reminders, and Save Vault or ZIP save backups. Custom per-game commands and profiles may also be unable to resume even when a related emulator has a state-capable definition.
 
-Current state-capable adapter families include Dolphin, DuckStation, MAME, PCSX2, PPSSPP, RetroArch, RPCS3, and ScummVM. Cemu, Eden, melonDS, Vita3K, xemu, and Xenia currently declare `state: none`; they can still use Moments screenshots and notes, but they do not expose a Quick Resume state. Custom per-game commands and profiles may also be unable to resume even when a related emulator has a state-capable definition.
+How the verified pair captures:
+
+- **RetroArch** (all 23 bundled definitions) captures through an isolated `--appendconfig {state_config}`, so capture does not touch your normal RetroArch save settings. A legacy definition or override that passes `-s {state_path}` is refused before launch, because `-s` sets battery SRAM, not a save state.
+- **MAME** captures with `-autosave -state_directory {state_dir}` on normal Play, which boots cleanly; explicit Resume loads with `-state {state_name}`.
+
+Normal Play never loads a rolling checkpoint by itself. A checkpoint is promoted only after a clean, reliably tracked exit; an unclean exit, a forced kill, a corrupt or changed checkpoint file, a stale adapter or core, or a mismatched expected capture id is refused cleanly instead of silently booting clean or loading a different checkpoint. RetroAchievements Hardcore mode blocks both capture and Resume. The session recap reports the checkpoint outcome for the launch (saved, older checkpoint available, skipped, or failed) and offers **Keep this checkpoint** when the checkpoint came from that exact session.
 
 To use it:
 
-1. Leave **Quick Resume** enabled in Settings → Sessions & Saves.
-2. Launch a game through its normal OpenBox profile and end the session normally when possible.
-3. Use **Resume** from the game detail pane or call `POST /api/v2/resume` with the stable game id.
-4. If the emulator or adapter changed, the state is marked stale. Start clean, or make an explicit decision to allow the stale state through the API; do not treat a stale state as guaranteed compatible.
+1. Leave the **Quick Resume** capture toggle ("capture a resume state when a session ends") enabled in Settings > Sessions & Saves.
+2. Launch a RetroArch or MAME game through its normal OpenBox profile and end the session cleanly.
+3. Use **Resume checkpoint** (Continue shelf, Big Box, or the game detail surface) or call `POST /api/v2/resume` with the stable game id.
+4. If the emulator, adapter, or core changed, the checkpoint is marked stale and Resume refuses it. Start clean, or make an explicit decision to allow the stale state through the API; do not treat a stale state as guaranteed compatible.
 
-`state_retention` controls how many archived state files are retained (1–20). Starting a game clean does not silently delete the stored resume state; use **Discard resume state** or `POST /api/v2/resume/discard` when you want to remove it.
+**Resume states kept per game** (`state_retention`, 1-20) controls how many archived state files are retained. Starting a game clean does not silently delete the stored resume state; use `POST /api/v2/resume/discard` when you want to remove it. A pinned Moment keeps its own independent checkpoint copy, so rolling retention does not evict a bookmarked spot.
 
 ### Per-game state slot
 
@@ -26,11 +31,11 @@ The game's **Save management** card stores an optional **State slot** (`resume_s
 
 ## Moments
 
-Press **M** in the desktop library, use the capture action in the pause/recap surface, or create a Moment from the API. A Moment can contain:
+Press **M** in the desktop library, use the capture action in the pause surface, use **Leave a bookmark** on the session recap card after quitting, or create a Moment from the API. The recap bookmark is a local reminder note (for example, where you left off and what to do next); it does not copy game saves, and **Pin to Continue** can pin it to the Continue shelf. A Moment can contain:
 
 - a title, note, trigger, timestamp, and launch id;
 - a screenshot captured by the first available local screenshot tool, or a supplied approved media path; and
-- an immutable resume snapshot only when Quick Resume is enabled, available, non-stale, and supported by the adapter.
+- an immutable resume snapshot only when Quick Resume is enabled, available, non-stale, and supported by the adapter; or a note-only quit reminder with no snapshot, which is the form to use for PC and storefront games.
 
 Automatic Moments (first boot, RetroAchievements unlock, progress, and milestones) are controlled by **Moments autocapture** (`moments_autocapture`, default on): when it is off, automatic triggers are skipped while manual captures still work (`crates/openbox-http/src/handlers/moments.rs`). A game keeps at most **500 Moments** (`MAX_MOMENTS_PER_GAME` in `crates/openbox-http/src/handlers/moments.rs`) and **100 clips** of at most **2 GiB each** (`MAX_CLIPS_PER_GAME`, `MAX_CLIP_BYTES` in `crates/openbox-http/src/handlers/clips.rs`); older entries trim first. Screenshot capture is best effort: the note and trigger may still be useful when the host has no screenshot utility. Moment snapshots are copies, not references to the mutable current resume file.
 

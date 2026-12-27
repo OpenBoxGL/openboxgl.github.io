@@ -20,15 +20,15 @@ The core routes are:
 
 ## Stats sharing is explicit
 
-Household records and play statistics are separate. Leaderboards that use play statistics stay empty or limited until **Household stats sharing** is enabled. A share request while it is off returns `HOUSEHOLD_STATS_DISABLED`. This is per-device opt-in; do not enable it on a device whose play history should remain private.
+Household records and play statistics are separate. Leaderboards that use play statistics stay empty or limited until **Share household play statistics with explicitly linked local devices** is enabled in Settings → Integrations. A share request while it is off returns `HOUSEHOLD_STATS_DISABLED`. This is per-device opt-in; do not enable it on a device whose play history should remain private.
 
 ## Exchange records through a mounted folder
 
 Configure the existing mounted **cloud sync folder** in Settings → Integrations. It can be a local path, Syncthing folder, Nextcloud mount, or another folder that both machines can read. Household does not upload to an OpenBox service.
 
 1. Add or update local members/challenges/results.
-2. Use **Publish** to write pending validated records to the shared folder.
-3. On another device, use **Pull** to read and merge the records.
+2. Use **Publish pending records** to write pending validated records to the shared folder.
+3. On another device, use **Pull shared records** to read and merge the records.
 4. Review the resulting leaderboard and any new challenge progress.
 
 The API equivalents are `POST /api/v2/household/sync/publish` and `POST /api/v2/household/sync/pull`. `POST /api/v2/household/merge` accepts a validated record list for a controlled integration, and `POST /api/v2/household/record` appends a raw record through the same validation boundary. The sync protocol accepts `v1` and the current household format; a missing mounted folder is an actionable error, not a fallback to a remote service.

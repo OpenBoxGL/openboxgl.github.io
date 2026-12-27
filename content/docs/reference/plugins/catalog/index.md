@@ -9,8 +9,8 @@ The plugin catalog is the curated list of community plugins OpenBoxGL knows abou
 
 | Source | Path / URL | Timeout / cap | Fallback |
 | --- | --- | --- | --- |
-| Remote | The pinned `plugins/catalog.json` commit on the OpenBoxGL repository | 20 s, 4 MiB, plus a pinned SHA-256 check on the response | Bundled local catalog |
-| Local | `plugins/catalog.json` next to the application | none | `[]` |
+| Remote | The pinned `plugins/catalog.json` commit on the OpenBoxGL repository | 20 s, 4 MiB, plus a pinned SHA-256 check on the response | Bundled catalog |
+| Bundled | A valid on-disk `plugins/catalog.json` next to the application wins; otherwise the copy embedded in the Rust binary (`include_str!` at build time) is used. The Python fallback reads only the on-disk file | none | `[]` only when the on-disk file is missing or invalid under the Python fallback |
 
 `GET /api/v2/plugins/catalog` tries the remote catalog first and falls back to the bundled file on any network, checksum, or parse failure, so the catalog always returns something valid. `GET /api/v2/plugins/catalog` (1.14.0+) additionally enriches every entry with `installed`, `installed_version`, and `update_available` (the enrichment is per-entry, not attached to `sandbox`), and reports the current `sandbox` status as a top-level response field.
 
@@ -22,6 +22,7 @@ The current bundled catalog (`plugins/catalog.json`) contains three documentatio
 | --- | --- | --- | --- | --- |
 | `openbox.library-stats` | Library Stats Hook | `after_session` | (empty) | `local_only: true` example |
 | `openbox.hello-palette` | Hello Palette | `command` | (empty) | `local_only: true` example declaring one palette command |
+| `openbox.sample-v2` | Sample v2 Plugin | `after_session`, `command` | (empty) | `local_only: true` v2 example declaring one palette command and one event subscription |
 
 ## Entry fields
 
@@ -54,7 +55,7 @@ Catalog validation is strict:
 - Every entry needs a valid plugin id plus a non-empty `name` and `version`.
 - A downloadable entry needs an HTTPS `url` and a 64-hex `sha256`; an entry without a URL must set `local_only`.
 - `author` is at most 80 characters; `homepage` must be HTTPS and at most 300 characters. Both are shown in the catalog browser.
-- If the remote catalog fails its pinned checksum or does not validate, the bundled catalog is used. If the bundled file is also invalid or missing, the catalog is empty.
+- If the remote catalog fails its pinned checksum or does not validate, the bundled catalog is used. Under the Rust server the bundled catalog is embedded in the binary, so it cannot be missing; only the Python fallback, which reads the on-disk file, can end up with an empty catalog when that file is invalid or missing.
 
 ## Security notes
 

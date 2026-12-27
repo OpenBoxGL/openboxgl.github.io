@@ -3,7 +3,7 @@ title: Discovery
 description: Find something to play with the curated Discovery views.
 ---
 
-The **Discovery** button (top bar) curates your library into ready-to-play views so you never stare at an empty grid. It works entirely from local library data, no account or network required.
+**Tools → Find something to play** opens Discovery, which curates your library into ready-to-play views so you never stare at an empty grid. It works entirely from local library data, no account or network required.
 
 <Callout type="note" title="How discovery recomputes automatically">
 
@@ -17,7 +17,7 @@ Discovery doesn't store pre-computed lists. Each click regenerates the seven bui
 | --- | --- |
 | Recently added | The newest imports |
 | Never played | Games you have not launched yet |
-| Continue playing | In-progress games you returned to recently |
+| Continue playing | In-progress games you returned to recently; these also fill the unpinned slots on the [Continue shelf](/guides/library/#continue-shelf-and-pins) |
 | Highly rated | Top-rated games in your library |
 | Short sessions | Games whose past sessions were short, good for a quick play |
 | Games with achievements | Games that have an achievement set with a total or earned count; includes RetroAchievements, Steam, and plugin sources |
@@ -53,14 +53,14 @@ When viewing any game's detail modal or pane, OpenBox dynamically computes the m
 
 ## What should I play? (Picker)
 
-The **"What should I play?"** picker (replacing the old random "Surprise me" button) scores your library against your current constraints instead of picking blindly. Choose:
+The **Surprise me** button in the library header opens the **"What should I play?"** picker, which scores your library against your current constraints instead of picking blindly. Choose:
 
 - **Available time** — only games that fit the session you have.
 - **Mood** — action, chill, story, retro, or party.
 - **Familiarity** — something new, or a favorite worth revisiting.
 - **Players** — solo or couch-multiplayer options.
 
-The top pick renders with an explanatory reason plus quick **Launch**, **Details**, and **Again** actions, and a "Just surprise me" fallback. Backed by `POST /api/v2/library/pick` (`crates/openbox-discovery/src/picker.rs`).
+The top pick renders with an explanatory reason plus quick **Launch**, **Another**, and **Details** actions, and **Just surprise me** in the picker is the purely random fallback. Backed by `POST /api/v2/library/pick` (`crates/openbox-discovery/src/picker.rs`).
 
 ## Constellation
 

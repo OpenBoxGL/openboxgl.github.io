@@ -3,6 +3,8 @@ title: Upgrading to OpenBox 3.0
 description: Schema 6 and 1-5 migration, plugin API v2, Python 3.11, and the removed surfaces.
 ---
 
+> **Current release:** 3.2.0. This page is the historical 3.0 upgrade path. A schema 7 library (2.0, 2.1, 3.0, or 3.1) installs 3.2.0 directly with no migration; see [Updating](/updating/). The schema 6 and schema 1-5 steps below still apply before 3.2 will open the library.
+
 OpenBox 3.0 keeps library schema 7, backup format 2, sync format 3, and `/api/v2`. A 2.0 or 2.1 library opens without migration. The breaks run the other way: 3.0 will not boot a schema 6 file, will not run a v1 plugin, will not roll a library back, and will not start on Python 3.10.
 
 ## Before you upgrade

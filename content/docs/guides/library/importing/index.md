@@ -3,7 +3,7 @@ title: Importing
 description: Bring storefronts, executables, ROMs, and arcade sets into one catalog.
 ---
 
-OpenBoxGL imports from installed storefront manifests, local ROM folders, standalone executables, and arcade DAT catalogs. Every importer reports how many games were found and added; entries that already exist are skipped, so re-running an import never creates duplicates. Imported games keep a stable identity (Steam App ID, Heroic App ID, Lutris ID, Gameyfin ID, GOG/EA/Ubisoft provider ID, or path) so later imports merge into the existing entry instead of adding a second copy.
+OpenBoxGL imports from installed storefront manifests, local ROM folders, standalone executables, and arcade DAT catalogs. Every importer reports how many games were found and added; entries that already exist are skipped, so re-running an import never creates duplicates. Imported games keep a stable identity (Steam App ID, Heroic App ID, Epic AppName, Lutris ID, Gameyfin ID, GOG/EA/Ubisoft provider ID, or path) so later imports merge into the existing entry instead of adding a second copy.
 
 <Callout type="tip" title="Why re-importing never duplicates">
 
@@ -25,7 +25,7 @@ Click **Add games → Guided setup…** in the top bar to launch the guided **Li
 Click **Add games → Scan a folder…** (or **Add one game…** for a single entry) and select an absolute path. OpenBoxGL scans recursively by extension and assigns a platform from the extension table:
 
 - `.nes` NES, `.sfc`/`.smc` SNES, `.gba` Game Boy Advance, `.gb` Game Boy, `.gbc` Game Boy Color, `.n64`/`.z64`/`.v64` Nintendo 64, `.nds` Nintendo DS, `.3ds`/`.cia` Nintendo 3DS, `.wbfs`/`.wia`/`.wad` Wii / WiiWare, `.rvz`/`.gcm`/`.gcz` GameCube, `.xci`/`.nsp` Nintendo Switch, `.pbp` PSP, `.vpk` PlayStation Vita, `.xex` Xbox 360, `.cue`/`.chd`/`.ciso`/`.m3u` Disc image
-- `.sh`, `.appimage`, `.exe`, `.rom`, `.zip`, `.7z`, `.rar` also import as-is.
+- `.sh`, `.appimage`, `.exe`, `.bat`, `.cmd`, `.lnk`, `.dol`, `.elf`, `.rom`, `.zip`, `.7z`, `.rar` also import as-is.
 
 ### Ambiguous Extension Resolution
 
@@ -46,6 +46,10 @@ Each imported Steam game records whether its install folder still exists. A game
 ## Heroic
 
 Click **Import Heroic**. OpenBoxGL reads Epic, GOG, and Amazon manifests from `~/.config/heroic` (or the Flatpak path), plus standalone Legendary installs at `~/.config/legendary`. Entries launch through `xdg-open heroic://launch/{runner}/{heroic_app_id}`. DLC records are skipped.
+
+## Epic (Windows)
+
+In the **Storefront Manager** dialog, click **Import Epic**. On Windows, OpenBoxGL reads the Epic Games Launcher install manifests (`%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests\*.item`) and imports installed games only: incomplete installs are skipped, and an entry imports only when its launch executable exists inside its install folder. Games launch from that executable directly. The dialog also has an opt-in **Auto-import Epic on startup** checkbox (off by default), which re-runs the same installed-only scan every launch. By API, `POST /api/v2/import/epic` runs the same import.
 
 ## Lutris
 
@@ -90,7 +94,7 @@ Gameyfin honors the same exclusion rules as every other storefront: a per-title 
 
 ## Storefront Manager
 
-The **Storefront Manager** dialog also browses owned versus installed catalogs for Steam, Heroic, Lutris, and Gameyfin, plus installed GOG, EA app, and Ubisoft Connect games on Windows, with **Import installed** and **Import owned / uninstalled** buttons for either set. Per-source import exclusions keep specific titles out of future rescans. The dialog, its per-source auto-import options, and storefront scanning are covered in [Storefront Manager](/guides/storefront-manager/).
+The **Storefront Manager** dialog also browses owned versus installed catalogs for Steam, Heroic, Lutris, and Gameyfin, plus installed Epic, GOG, EA app, and Ubisoft Connect games on Windows, with **Import installed** and **Import owned / uninstalled** buttons for either set. Per-source import exclusions keep specific titles out of future rescans. The dialog, its per-source auto-import options, and storefront scanning are covered in [Storefront Manager](/guides/storefront-manager/).
 
 ## Failure recovery
 
@@ -106,15 +110,15 @@ See [Import sources](/integrations/import-sources/) for source-specific paths an
 
 ## LaunchBox XML migration (v1.10.0)
 
-Moving from LaunchBox? In the app (native window and WebUI both), open **Tools → Artwork & details** to get the LaunchBox Games Database dialog, then scroll down past the search and download controls to the **LaunchBox migration** section. Choose your LaunchBox platform XML file and press **Preview migration**, review the report, then apply it. The panel lives in that dialog; there is no separate migration screen.
+Moving from LaunchBox? Use **Add games → Import from LaunchBox** (or the same entry in the Ctrl/Cmd+K command palette), which opens the importer dialog on the **Search database** tab, scrolled to the **LaunchBox migration** section. You can also get there through **Tools → Artwork & details**, which opens on the **Match review** tab first: select **Search database**, then scroll down past the search and download controls to the **LaunchBox migration** section. Choose your LaunchBox platform XML file and press **Preview migration**, review the report, then apply it.
 
-You can also call the v2 routes directly: preview the migration with `POST /api/v2/import/launchbox/preview` — it reports how games dedupe against your current library and which emulator mappings apply (mappings are reported, never silently applied). The preview returns a `preview_token` and `source_digest`; apply with `POST /api/v2/import/launchbox/apply` sending the reviewed plan back. If the XML (`source_digest`) or the library changed since the preview, or the token mismatches, the apply stops with `StaleImportPlan` (`crates/openbox-http/src/handlers/imports.rs`, `crates/openbox-imports` and `crates/openbox-http/src/handlers/imports.rs`) — preview again instead of forcing it.
+You can also call the v2 routes directly: preview the migration with `POST /api/v2/import/launchbox/preview`, sending the required `xml_path` (plus any `options`); it reports how games dedupe against your current library and which emulator mappings apply (mappings are reported, never silently applied). The preview returns a `preview_token` and `source_digest`. Apply with `POST /api/v2/import/launchbox/apply` sending the compact payload, not the whole plan: the required `xml_path`, the same `options`, `preview_token`, and `source_digest` (plus `state_revision` when the preview returned one). If the XML (`source_digest`) or the library changed since the preview, or the token mismatches, the apply stops with `StaleImportPlan`; preview again instead of forcing it.
 
-**Applying a LaunchBox or ES-DE migration rewrites your library from the source file, so it confirms with exact numbers first (v1.16.0):** how many games will be added, how many will be merged into games you already have, and how many entries are in the plan. The review list also says plainly when it is only showing the first 50 entries, so a short list is never mistaken for the whole import.
+**Applying a LaunchBox or ES-DE migration rewrites your library from the source file, so it confirms with exact numbers first (v1.16.0):** how many games will be added, how many will be merged into games you already have, and how many entries are in the plan. The review list is paginated 50 entries at a time with filters (all, add, merge, skip, exclude, errors) and a page status line, so you can page through the whole plan; applying always applies the full plan regardless of the review filter.
 
 ## ES-DE gamelist migration (v1.11.0)
 
-ES-DE `gamelist.xml` imports follow the same review-first pattern with stale-plan guards (`StaleESDEPlan` in `crates/openbox-imports`). In the app, the **ES-DE import** section sits in the same dialog as LaunchBox migration: **Tools → Artwork & details**, scroll down, choose the `gamelist.xml`, press **Preview ES-DE import**, review, then **Apply preview**. By API, `POST /api/v2/import/esde/preview` parses the gamelist into normalized rows, `POST /api/v2/import/esde/apply` applies the reviewed plan after a source-digest check. See [API 1.11 additions](/reference/api/one-eleven/) and [Handheld migration](/guides/emulators-and-launching/steam-bridge-esde/) for the exact bodies.
+ES-DE `gamelist.xml` imports follow the same review-first pattern with stale-plan guards (`StaleESDEPlan`). In the app, use **Add games → Import from ES-DE** (or the Ctrl/Cmd+K command palette), which opens the importer dialog on the **Search database** tab, scrolled to the **ES-DE import** section; through **Tools → Artwork & details** you land on the **Match review** tab first, so select **Search database** and scroll down. Choose the `gamelist.xml`, press **Preview ES-DE import**, review the paginated, filterable report (50 entries per page), then **Apply preview**. By API, `POST /api/v2/import/esde/preview` takes the required `xml_path` and parses the gamelist into normalized rows; `POST /api/v2/import/esde/apply` takes the compact payload (`xml_path`, `options`, `preview_token`, `source_digest`, plus `state_revision` when returned) and applies the reviewed plan after a source-digest check. See [API 1.11 additions](/reference/api/one-eleven/) and [Handheld migration](/guides/emulators-and-launching/steam-bridge-esde/) for the exact bodies.
 
 Eden (Nintendo Switch) is emulator-only: `emulator_defs/eden-switch.yaml` declares `state: none` and a `{path}` startup template, so it provides a launch profile — not an import source. Switch ROMs (`.xci`/`.nsp`) import through folder import above.
 

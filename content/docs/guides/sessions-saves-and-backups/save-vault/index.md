@@ -7,7 +7,7 @@ Save Vault (ADR 0109, 3.0) keeps indexed snapshots of a game's saves under `<dat
 
 ## Enable and configure
 
-Open **Settings > Sessions > Save Vault**, or set the four keys directly:
+Open **Settings > Sessions & Saves** and use the Save Vault controls inline (**Enable Save Vault automatic snapshots**, **Save Vault snapshots kept per game**, **Snapshot saves in Save Vault when a game session ends**, and **Auto-snapshot interval in days (0 disables)**), or set the four keys directly:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -16,11 +16,11 @@ Open **Settings > Sessions > Save Vault**, or set the four keys directly:
 | `save_vault_on_close` | `false` | Takes a `session_close` snapshot when a game session ends. |
 | `save_vault_auto_days` | `0` | Days between automatic `auto` snapshots, 0-365. `0` disables the schedule. |
 
-**3.0 scheduling note:** the Rust server's hourly tick currently unlocks time capsules and refreshes tray recents; it does not call `auto_vault_due`. Manual and on-close snapshots work, but the scheduled `auto` pass does not fire under `openbox-server` yet. Use the manual **Create snapshot** action until the scheduler is wired.
+Scheduling runs in the Rust server: an hourly maintenance tick checks whether the `auto` pass is due (`save_vault_auto_days`) and runs it as a background job, alongside the weekly library backup, Deal Radar polling, and the library health rescan. On-close snapshots run natively when a clean, reliably tracked session ends and **Snapshot saves in Save Vault when a game session ends** is on; the session recap reports the outcome for that launch. If the session end could not be reliably confirmed, the automatic snapshot is skipped and the recap says so; take a manual snapshot once it is safe.
 
 ## Take a snapshot
 
-Open the game's **Save management** card and choose **Save Vault > Create snapshot**, or call:
+Open the game's **Save management** card and choose **Save Vault > Create snapshot**, or call the route below. Snapshots are listed in the tabbed **Save History** dialog.
 
 ```bash
 curl -X POST -H "X-OpenBox-Token: $TOKEN" \
@@ -51,7 +51,7 @@ curl -X POST -H "X-OpenBox-Token: $TOKEN" \
   http://127.0.0.1:$PORT/api/v2/saves/vault/restore
 ```
 
-Restore always takes the `pre-restore` safety snapshot first. It validates the snapshot manifest and refuses symlinked destinations or paths outside the game's save roots.
+Restore always takes the `pre-restore` safety snapshot first; if that safety copy fails, the restore aborts with `409 VAULT_SAFETY_SNAPSHOT_FAILED` and live saves are untouched. It validates the snapshot manifest and refuses symlinked destinations or paths outside the game's save roots. Overlapping launch, backup, or restore operations on the same game are refused with `409 SAVE_OPERATION_IN_PROGRESS` instead of racing each other.
 
 ## Limits and storage
 

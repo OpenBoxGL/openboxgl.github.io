@@ -7,13 +7,13 @@ The **Time Machine** makes catalog history visible without replacing the canonic
 
 ## Open the timeline
 
-Choose **Tools → Library history**, then use **Timeline** to browse retained events. Filter by days, event kind, or game. Events can include catalog edits, imports, deletes/restores, sessions, and Moments. The journal is local and may be enabled even when catalog synchronization is off.
+Choose **Tools → Library history**, then use **Timeline** to browse retained events. Filter by days, event kind, or game. Journal event kinds are only `add`, `edit`, `delete`, and `restore` (catalog changes, including imports); play sessions and Moments are not journaled. The journal is local and may be enabled even when catalog synchronization is off.
 
 History is bounded by the journal's retained snapshots and events. The journal keeps at most **25,000 events** (`JOURNAL_MAX_EVENTS`) over a **400-day retention window** (`JOURNAL_RETENTION_DAYS` in `crates/openbox-sync/src/time_machine.rs`), compacting to a horizon when over budget. If compaction created a horizon, a gap, or a corruption marker, the UI reports that boundary; it does not invent the missing state. Use [Library backups](/reference/library-backups/) when you need a complete archive of files and settings.
 
 ## Browse as of a date
 
-The **Browse as of** tab materializes a read-only catalog view for a date. It is useful for answering “what did my library look like then?” without changing the current library. The view reconstructs catalog metadata and history only; it does not restore media binaries, emulator installations, launch files, or save files. Price-paid and currency changes are not journaled in 1.17.0, so they do not appear as diffs or revert candidates; use [Library backups](/reference/library-backups/) when a price history matters.
+The **Browse as of** tab materializes a read-only catalog view for a date. It is useful for answering “what did my library look like then?” without changing the current library. The view reconstructs catalog metadata and history only; it does not restore media binaries, emulator installations, launch files, or save files. Price-paid and currency changes are not journaled, so they do not appear as diffs or revert candidates; use [Library backups](/reference/library-backups/) when a price history matters.
 
 ## Compare two points in time
 

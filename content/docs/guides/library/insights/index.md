@@ -1,16 +1,16 @@
 ---
 title: Play Insights
-description: Local-first gameplay analytics, 366-day activity heatmap, streaks, and momentum tracking with zero telemetry.
+description: Local-first gameplay analytics, 365-day activity heatmap, streaks, and momentum tracking with zero telemetry.
 ---
 
-OpenBox 1.9.0 introduced the built-in, local-first **Play Insights** dashboard, still shipped in 1.18.0. It turns your recorded play sessions into meaningful analytics without external services, accounts, or telemetry.
+OpenBox 1.9.0 introduced the built-in, local-first **Play Insights** dashboard. It turns your recorded play sessions into meaningful analytics without external services, accounts, or telemetry.
 
 ## Features
 
-- **366-Day Playtime Heatmap**: Visual activity grid (53 weeks x 7 days) color-coded across 5 intensity levels (0 to 4) reflecting your daily playtime.
+- **365-Day Playtime Heatmap**: Visual activity grid color-coded across 5 intensity levels (0 to 4) reflecting your daily playtime. The range selector switches between 30, 90, and 365 days.
 - **Streaks & Momentum**: Real-time calculation of current daily streak, longest streak, and 30-day playtime momentum (comparing the last 30 days vs the preceding 30 days).
 - **Top Platforms & Genres**: Aggregated playtime rankings across your collection.
-- **What it cost (v1.17.0)**: Price-paid totals grouped by currency, plus cost per hour and best/worst value for priced games with at least one minute played. No conversion is performed.
+- **What it cost (v1.17.0)**: Price-paid totals grouped by currency, plus cost per hour and best value for priced games with at least one minute played. No conversion is performed.
 - **Strict Privacy**: Computed on the fly from local session history (`history` in `library.json`) and cached in memory.
 
 ## Opening Play Insights
@@ -25,7 +25,7 @@ The panel appears only once the library has games, and the **Show Play Insights 
 
 Open a game's edit dialog and enter **Price paid** and its **Currency**. The default currency for new prices comes from Settings → Library (`currency`, a three-letter code; `USD` by default). Bulk Edit can set or clear a price for several games at once.
 
-The **What it cost** card shows one row per currency with the total, the number of priced games, total hours, and cost per hour. It also lists the five best- and five worst-value games. A rate appears only when the game cost money and has at least one minute of playtime; a zero price or an unplayed game has no rate.
+The **What it cost** card shows one row per currency with the total, the number of priced games, total hours, and cost per hour. It also lists the five best-value games. The summary response also computes a worst-value list, but the card does not render it. A rate appears only when the game cost money and has at least one minute of playtime; a zero price or an unplayed game has no rate.
 
 There is no exchange-rate source and no conversion. Two currencies are shown as two separate totals, never added together. Price paid, currency, and the derived rates stay on the device and do not cross the library-sync protocol; Time Machine does not journal price changes.
 
@@ -44,12 +44,12 @@ The Play Insights heatmap and cards use dedicated design tokens:
 ## API Endpoints
 
 - `GET /api/v2/insights/summary`: High-level analytics summary (total playtime, session count, active streaks, top platforms and genres, and the `spend` block described above).
-- `GET /api/v2/insights/heatmap?days=366&end_date=YYYY-MM-DD`: Daily playtime array for rendering custom heatmaps.
+- `GET /api/v2/insights/heatmap?days=365&end_date=YYYY-MM-DD`: Daily playtime array for rendering custom heatmaps. The API accepts 1 to 366 days and defaults to 366 when `days` is missing or out of range; the UI requests 365.
 
 ## Year in Review (Wrapped)
 
-The **Wrapped** report (the **Wrapped** button in the Play Insights header) aggregates your year into a printable "Your Year in Games" summary: playtime, sessions, streaks, progress, and top game/platform/genre. Backed by `GET /api/v2/insights/wrapped?year=YYYY`. The **History** dialog's **Timeline** tab groups past sessions by day with covers and recording badges (`GET /api/v2/history/timeline?days=90`).
+The **Wrapped** report (the **Wrapped** button in the Play Insights header) aggregates your year into a printable "Your Year in Games" summary: playtime, sessions, streaks, progress, and top game/platform/genre. Backed by `GET /api/v2/insights/wrapped?year=YYYY`. The **Play Session History** dialog (Tools → **Play sessions**) has a **Timeline** tab that groups past sessions by day with covers and recording badges (`GET /api/v2/history/timeline?days=90`).
 
-## Mastery Map
+## Mastery
 
-The **Mastery Map** (**Tools → Completion ranking**) is a completionist dashboard: stacked per-platform and per-decade bars over local progress states (never / played / beaten / completed / mastered), plus a RetroAchievements column read from the existing RA disk cache — no new network calls. Clicking a segment filters the library to that platform. Backed by `GET /api/v2/insights/mastery`.
+The **Mastery** dialog (**Tools → Completion ranking**) is a completionist dashboard: stacked bars over local progress states (never / played / beaten / completed / mastered), plus a RetroAchievements progress figure read from the existing RA disk cache, with no new network calls. Bars are per-platform by default, or per-decade when you pick a decade in the **Decade** selector; the two views replace each other rather than stacking. Clicking a platform segment filters the library to that platform; decade segments are not clickable. Backed by `GET /api/v2/insights/mastery`.

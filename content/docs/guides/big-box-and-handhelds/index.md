@@ -17,7 +17,11 @@ Settings, **Big Box layout**, chooses among three modes:
 - **Hybrid**: a platform rail on the left plus the current platform's games and a scoped **Search this platform** field.
 - **CoverFlow**: a horizontal cover strip; the active card renders the same CSS 3D cover model as the stage (see [3D cover models](#3d-cover-models-v1180)) and straightens and scales, while neighbouring cards show flat covers.
 
-The footer shows the control legend: `← → Browse`, `Enter / A Play`, `P Pause`, `M Filters`, `F / X Favorite`, `Esc / B Back`.
+The footer shows the control legend: `← → Browse`, `Enter / A Play`, `C Continue` (only when the Continue shelf has entries), `P Pause`, `M Filters`, `F / X Favorite`, `Esc / B Back`.
+
+## Continue shelf
+
+Press `C`, or choose **Continue** in the Big Box menu, to open the same [Continue shelf](/guides/library/#continue-shelf-and-pins) as the desktop: up to three pinned games first, filled out with recent in-progress titles, six entries at most, honoring Big Box hidden platforms, categories, and games. Move between entries with the arrows or d-pad. **Play** launches normally; **Resume checkpoint** and **Load bookmark** appear as separate actions when a verified checkpoint or pinned bookmark is ready, and a pinned bookmark's reminder note sits behind **Show reminder**. An uninstalled Steam or Gameyfin title offers **Install**; a shelf entry or missing file shows **Manage on desktop** instead of a launch. Pins themselves are managed on the desktop. **Back** or `Esc` closes the shelf.
 
 ## Navigation and menus
 
@@ -56,16 +60,16 @@ Settings → Controller has **Hold Back to open the Big Box menu, seconds** (`bi
 ### Filter and sort menu
 
 Pressing **M** (or Start on gamepad) opens the Filter and Sort menu with 4 interactive select dropdowns navigateable via controller:
-1. **Show**: All games, Installed, Owned, Favorites, In progress, Completed.
+1. **Show**: Current library view, Installed games, All owned games, Favorites, In progress, Completed.
 2. **Sort**: Title, Rating, Recently played, Recent activity, Play time, Shuffle.
 3. **Quick preset**: Filter presets pinned in the desktop UI.
-4. **Achievements**: All, RetroAchievements matched, Not matched.
+4. **Achievements**: All games, RetroAchievements matched, Not matched.
 
 ### Controller prompt packs
 
 Activating a controller media pack (`controller-xbox` or `controller-playstation`) via Settings or `POST /api/v2/premium/media-packs/apply` automatically updates the on-screen button legend and prompts to match your physical gamepad layout (`controller_prompt_pack`). Toggle on-screen button hints with `controller_prompt_hint`.
 
-The **screensaver / attract mode** shows a rotating random game after a delay. Settings has two related fields: **Big Box screensaver delay** (`screensaver_seconds`, default 90) and **Attract mode delay** (`attract_mode_seconds`). The screensaver reads `attract_mode_seconds`, which falls back to `screensaver_seconds` when unset, and the Settings dialog keeps both in sync with the same fallback. Both are 0-3600 seconds (0 disables; values 1-29 are rejected). Any control returns; Play launches the displayed game. The screensaver uses the game's background or cover and plays its video when present.
+The **screensaver / attract mode** shows a rotating random game after a delay. Settings has two related fields: **Big Box screensaver delay in seconds, 0 disables it** (`screensaver_seconds`, default 90) and **Demo mode delay in seconds** (`attract_mode_seconds`). The screensaver reads `attract_mode_seconds`, which falls back to `screensaver_seconds` when unset, and the Settings dialog keeps both in sync with the same fallback. Both are 0-3600 seconds (0 disables; values 1-29 are rejected). Any control returns; Play launches the displayed game. The screensaver uses the game's background or cover and plays its video when present.
 
 ### Video and audio (v1.18.0)
 
@@ -89,7 +93,7 @@ Big Box can hide platforms, categories, and a playlist without deleting anything
 
 Games on a hidden platform are filtered out, and a hidden category removes every platform assigned to it. If the desktop's active playlist is listed in `bigbox_hidden_playlists`, Big Box clears that playlist scope when it builds the list. The same toggle is available from the desktop: a platform, category, or playlist view shows **Hide this platform/category/playlist from Big Box**. Categories are the names mapped in `platform_categories` (games without a mapping belong to `Other`). The separate per-game `hide_in_bigbox` flag still hides individual games.
 
-**Big Box shutdown commands** run when switching into Big Box; they are not run when leaving it.
+**Applications to run when leaving Big Box, one command per line** (`bigbox_shutdown_commands`) run when you leave Big Box; they are not run when switching into it.
 
 ## On-screen keyboard
 
@@ -172,16 +176,18 @@ See [Handheld performance](/guides/big-box-and-handhelds/performance/) for the T
 
 Settings → Controller includes a **gamescope preset** selector with 8 display profiles for handheld and desktop use:
 
-| Preset | Resolution | Scaling |
-|---|---|---|
-| Steam Deck | 1280×800 | Integer |
-| Steam Deck (HD) | 1920×1200 | Integer |
-| 1080p Full HD | 1920×1080 | Fit |
-| 1440p QHD | 2560×1440 | Fit |
-| 4K UHD | 3840×2160 | Fit |
-| Integer Scale | Native | Integer |
-| Stretch to Fit | Native | Stretch |
-| Borderless Window | Native | Borderless |
+| Preset | Output | Game resolution | Scaling |
+|---|---|---|---|
+| Steam Deck | 1280×800 | 1280×800 | FSR |
+| Steam Deck (HD) | 1280×800 | 1920×1080 | FSR |
+| 1080p Full HD | 1920×1080 | 1920×1080 | FSR |
+| 1440p QHD | 2560×1440 | 2560×1440 | FSR |
+| 4K UHD | 3840×2160 | 3840×2160 | FSR |
+| Integer Scale | Native | Native | Integer |
+| Stretch to Fit | Native | Native | Stretch |
+| Borderless Window | Native | Native | Borderless |
+
+The five fixed-resolution presets all use FSR scaling (`-F fsr`, sharpness 2). Steam Deck (HD) renders the game at 1920×1080 and scales it down to the Deck's 1280×800 output.
 
 When a preset is selected, OpenBoxGL applies the corresponding gamescope command-line arguments on game launch. The preset does not affect the OpenBoxGL window itself — only the games it launches.
 
@@ -191,11 +197,11 @@ Settings → Controller also supports **user-defined presets**: up to 16 custom 
 
 ## MangoHud performance overlay (v1.7.2)
 
-Settings → Controller includes a **MangoHud** toggle. When enabled, `MANGOHUD=1` and `MANGOHUD_CONFIG=font_size=24,no_display` are set in the environment when launching games (`crates/openbox-emulators/src/gamescope.rs`), causing the MangoHud on-screen performance overlay (FPS, CPU/GPU usage, frame pacing) to appear. MangoHud must be installed on your system separately.
+Settings → Controller includes an **Enable MangoHud performance overlay** toggle. When enabled and `mangohud` is on your PATH, OpenBox prepends `mangohud` to the launch command (`crates/openbox-emulators/src/gamescope.rs`); it does not set `MANGOHUD` or `MANGOHUD_CONFIG` environment variables, so overlay appearance comes from your own MangoHud config. MangoHud must be installed on your system separately.
 
 ## Controller bench (v1.7.2)
 
-Settings → Controller includes a **controller bench** tab with a live SVG gamepad visualization. The bench reads `navigator.getGamepads()` and renders button presses, stick positions, and trigger values in real time, so you can verify controller connectivity and mapping without launching a game.
+Settings → Controller includes a **controller bench** panel with a live SVG gamepad visualization. The bench reads `navigator.getGamepads()` and renders button presses, stick positions, and trigger values in real time, so you can verify controller connectivity and mapping without launching a game.
 
 ## Game Night party mode (v1.9.0)
 

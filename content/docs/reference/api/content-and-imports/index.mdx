@@ -47,26 +47,32 @@ Rescan all configured watch folders once. Returns `{"added", "found", "errors": 
 
 <ApiEndpoint method="POST" path="/api/v2/import/steam">
 
-Import installed Steam games from local manifests (`steamapps/appmanifest_*.acf` across all library folders). Missing launcher raises `400` (for example, `"Steam, Flatpak, or xdg-open is required to launch imported Steam games."`). Returns `{"added", "found", "errors"}`: unreadable libraries are reported, not skipped silently — each `errors` entry names the path and the OS error (`"<steamapps path>: <strerror>"`, for example a read-only mount).
+Import installed Steam games from local manifests (`steamapps/appmanifest_*.acf` across all library folders). Missing launcher raises `400` (for example, `"Steam, the Steam Flatpak, or a URL opener is required to launch imported Steam games."`). Returns `{"added", "found", "errors"}`: unreadable libraries are reported, not skipped silently: each `errors` entry names the path and the OS error (`"<steamapps path>: <strerror>"`, for example a read-only mount).
 
 </ApiEndpoint>
 
 <ApiEndpoint method="POST" path="/api/v2/import/heroic">
 
-Import installed Heroic games (`legendary`/`gog`/`nile` installed manifests). Heroic is offered on Linux and Windows; on macOS the import refuses with "Heroic import is not available on macOS." Missing launcher raises `400` (`"xdg-open is required to launch imported Heroic games."`). Returns `{"added", "found"}`.
+Import installed Heroic games (`legendary`/`gog`/`nile` installed manifests). Heroic is offered on Linux and Windows; on macOS the import refuses with "Heroic import is not available on macOS." Missing URL opener raises `404` (`"No application is available to open Heroic links."`). Returns `{"added", "found"}`.
+
+</ApiEndpoint>
+
+<ApiEndpoint method="POST" path="/api/v2/import/epic">
+
+Import installed Epic Games Launcher titles natively on Windows (no Heroic needed). Reads the launcher manifests (`%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests\*.item`), skips incomplete installs and records whose launch executable is missing, and merges by Epic app id (`heroic_app_id`), so re-running never duplicates. Records carry source `Epic`, platform `PC`, and launch directly from the install directory. On other platforms there are no manifests to read, so the import finds nothing. Returns `{"added", "found"}`.
 
 </ApiEndpoint>
 
 <ApiEndpoint method="POST" path="/api/v2/import/lutris">
 
-Import installed Lutris games (`lutris --list-games --installed --json`, or Flatpak) with a 30-second timeout. Lutris is Linux only. Missing launcher raises `400` (`"Lutris or Flatpak is required to import Lutris games."`). Returns `{"added", "found"}`. The health route `POST /api/v2/health/dedupe` removes library duplicates by identity.
+Import installed Lutris games (`lutris --list-games --installed --json`, or Flatpak) with a 30-second timeout. Lutris is Linux only. Missing launcher raises `404` (`"Lutris or the Lutris Flatpak is required to import Lutris games."`). Returns `{"added", "found"}`. The health route `POST /api/v2/health/dedupe` removes library duplicates by identity.
 
 </ApiEndpoint>
 
 <ApiEndpoint method="POST" path="/api/v2/import/arcade">
 
 
-`{"folder", "dat": "", "command": "", "source": "MAME"}` imports a MAME or FinalBurn Neo full set. With a DAT/XML file, entries are classified as `parent`, `merged`, `split`, or `non-merged` by comparing set ROMs with the ZIP contents. Without a DAT, MAME's own `mame -listxml` output is used (300-second timeout, 256 MiB cap) and `mame` must be installed. Missing folder or catalog raises `400`. Returns `{"added", "found", "sets": {"parent": n, "merged": n, "split": n, "non-merged": n}}`.
+`{"folder", "dat": "", "command": "", "source": "MAME"}` imports a MAME or FinalBurn Neo full set. With a DAT/XML file, entries are classified as `parent`, `merged`, `split`, or `non-merged` by comparing set ROMs with the ZIP contents. Without a DAT, MAME's own `mame -listxml` output is used (60-second timeout, 256 MiB cap) and `mame` must be installed. Missing folder or catalog raises `400`. Returns `{"added", "found", "sets": {"parent": n, "merged": n, "split": n, "non-merged": n}}`.
 
 </ApiEndpoint>
 
@@ -124,6 +130,34 @@ Resolves the active Wine prefix directory for a given game (`?id=<index>` or `?g
 
 </ApiEndpoint>
 
+## LaunchBox and ES-DE migration imports
+
+Preview/apply imports from another launcher's library file. In the UI these are **Add games > Import from LaunchBox** and **Add games > Import from ES-DE** (also in the Ctrl/Cmd+K palette), which open the import dialog on the matching tab. Preview parses the file and returns a reviewable plan without changing the library; apply re-reads the file, refuses a stale plan (`409 LAUNCHBOX_STALE_PLAN` / `ESDE_STALE_PLAN`) when the source changed since the preview, and merges the reviewed entries.
+
+<ApiEndpoint method="POST" path="/api/v2/import/launchbox/preview">
+
+Body: `{"xml_path": "/path/to/Platforms.xml", "options": {...}}`. `xml_path` is required and must be an existing file. Returns the import plan, including its `preview_token` and `source_digest` for the apply step.
+
+</ApiEndpoint>
+
+<ApiEndpoint method="POST" path="/api/v2/import/launchbox/apply">
+
+Body: `{"xml_path": "...", "plan": {...}, "options": {...}}`, or the compact form `{"xml_path": "...", "preview_token": "...", "source_digest": "..."}`. `xml_path` is required on apply as well, because the file is re-parsed and checked against the preview digest before anything is written.
+
+</ApiEndpoint>
+
+<ApiEndpoint method="POST" path="/api/v2/import/esde/preview">
+
+Body: `{"xml_path": "/absolute/path/to/gamelist.xml", "options": {...}}` (`gamelist` is accepted as an alias for `xml_path`). `xml_path` is required and must be an existing file. Returns the import plan, including its `preview_token` and `source_digest`.
+
+</ApiEndpoint>
+
+<ApiEndpoint method="POST" path="/api/v2/import/esde/apply">
+
+Body: `{"xml_path": "...", "plan": {...}, "options": {...}}`, or the compact form with `preview_token` and `source_digest`. As with LaunchBox, `xml_path` is required and the gamelist is re-parsed and digest-checked before the reviewed entries are merged.
+
+</ApiEndpoint>
+
 ## Metadata
 
 <ApiEndpoint method="GET" path="/api/v2/metadata/status">
@@ -162,9 +196,15 @@ Applies one reviewed metadata candidate to one game: `{"game_id": "<stable>", "c
 
 </ApiEndpoint>
 
+<ApiEndpoint method="POST" path="/api/v2/metadata/matches/preview">
+
+Start a metadata match preview against the local LaunchBox database as a background job. Body: `{"game_ids": ["<stable>", ...]}` for specific games, `{"import_batch_id": "..."}` for one import batch, or `{"scope": "library"}` to match the entire library (the **Match entire library** action; added in 3.2.0). `scope` accepts only `"library"` and is mutually exclusive with `game_ids` and `import_batch_id`; combining them returns `400`. A missing metadata database returns `409`. Returns `202 {"preview_id", "revision", "job_id", "state", "scope", "target_count"}`; poll `GET /api/v2/metadata/matches/preview?preview_id=...`, review `GET /api/v2/metadata/matches/items`, then post decisions to `POST /api/v2/metadata/matches/decisions` and apply with `POST /api/v2/metadata/matches/apply`.
+
+</ApiEndpoint>
+
 <ApiEndpoint method="POST" path="/api/v2/metadata/match">
 
-`POST /api/v2/metadata/match` (also served on the v2 prefix; the retired `/api/v1` alias answers 410 unless the bridge is enabled) triggers a background job (`"metadata-match"`) to batch auto-match library titles against the local LaunchBox database for all games currently missing `launchbox_db_id`. Missing database raises `409 Conflict`.
+`POST /api/v2/metadata/match` triggers a background job (`"metadata-match"`) to batch auto-match library titles against the local LaunchBox database for all games currently missing `launchbox_db_id`. Missing database raises `409 Conflict`.
 
 Body: `{"platform": "all" | "<platform-name>"}`. Returns `202 {"state": "running"}`.
 

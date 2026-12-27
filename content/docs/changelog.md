@@ -4,6 +4,78 @@ description: Release notes for OpenBox, from the latest release back to the firs
 sidebar: false
 ---
 
+## 3.2.0 (2026-12-25): Pick Up & Play
+
+Pick up the right game, right where you meant to. 3.2.0 puts your active rotation at the top of the library with a pinned Continue shelf and quit reminders, tracks the real game process past early-exiting launchers, makes Quick Resume checkpoints verified for RetroArch and MAME, runs on-close Save Vault and ZIP backups natively in `openbox-server`, and makes LaunchBox and ES-DE migration a two-click workflow even at 50,000 games. A 3.1, 3.0, 2.1, or 2.0 library opens unchanged: schema 7, zero migration, zero re-scraping.
+
+### Added
+
+- **Continue shelf, pins, and bookmarks.** Pin up to 3 current games alongside recent plays (up to 6 titles total) on the Continue shelf above the library grid and in Big Box (Stage, Hybrid, and CoverFlow), with keyboard and remapped controller navigation. A pin can carry a quit reminder note or a Moment bookmark, including for native PC games. Pins live in `ui_state.continue_shelf` inside schema 7 and are served by `POST /api/v2/library/pins` (414 public `/api/v2` routes plus 4 `/api/host` routes, 418 total); a fourth pin returns `409 PINS_FULL` and hidden games are rejected with `400 GAME_HIDDEN`. Pinning a Moment exempts it from rolling Quick Resume eviction.
+- **Direct LaunchBox and ES-DE imports.** **Add games > Import from LaunchBox** and **Import from ES-DE** (or `Ctrl/Cmd+K`, then `>`) open the migration review directly. Review runs 50 rows at a time with action filters, and compact token-verified Apply handles plans larger than 64 KiB while refusing file, library, option, or exclusion drift with `409`.
+- **Match entire library.** `POST /api/v2/metadata/matches/preview` accepts `scope: "library"` and resolves targets server-side across up to 50,000 games, committing exact matches in bounded, resumable batches.
+- **Real session tracking.** `openbox-server` follows the game past early-exiting launchers and URI openers (`steam://`, `heroic://`, `xdg-open`, `open`, `cmd /c start`), rejects PID reuse with start tokens, and refuses to fabricate playtime or backups when a session was never observed. `track_session_history` and `session_recap_enabled` are honored everywhere, including cached recaps.
+
+### Changed
+
+- **Verified Quick Resume for RetroArch and MAME.** Normal Play arms isolated capture (`--appendconfig` across all 23 bundled RetroArch definitions, `-autosave` on MAME), clean exits promote SHA-256-verified rolling checkpoints, and Resume loads the exact checkpoint selected or refuses cleanly with no silent fallback. Legacy RetroArch `-s {state_path}` overrides are refused before launch with `400`, and RetroAchievements Hardcore mode blocks capture and Resume. Other emulators and native PC games are not certified for automatic capture; pins, reminders, and Save Vault still apply.
+- **Truthful on-close save protection.** Configured on-close Save Vault snapshots (`save_vault_on_close`) and ZIP save backups (`backup_on_close`) run natively in `openbox-server` on clean session close, with explicit per-method outcomes (`off`, `skipped`, `running`, `saved`, `no_saves`, `partial`, `failed`, `cancelled`, `unknown`) in the post-session recap. Enabling both writes both formats and uses twice the disk space. Restores pre-check every snapshot hash, always take a mandatory `pre-restore` safety snapshot, serialize conflicting save operations per game, and report partial multi-file restores honestly.
+- **In-app What's New and Help.** The 3.2 "Pick Up & Play" cards replace the stale 3.0 highlights across all five locales, with working actions for the Continue shelf, Moments and bookmarks, Save History, direct imports, and Match entire library.
+- **Python source fallback retained through 3.2 (ADR 0118).** Shipped packages remain Rust-only with zero bundled Python. Source checkouts keep `OPENBOX_BACKEND=python` and `scripts/diff_oracle.py` until one full stable cycle completes cross-host lifecycle verification on Linux, macOS, and Windows.
+
+### Fixed
+
+- **50,000-game writes 15x to 24x faster, peak RAM nearly halved.** Decoupling the SQLite FTS5 read-model rebuild lock brings 50,000-game favorite writes from 8,210.6 ms to 556.9 ms p95 (14.7x faster), bulk writes from 8,446.7 ms to 345.6 ms p95 (24.4x faster), and peak benchmark RSS from 1,460.5 MB to 758.5 MB.
+- Pinned Moment eviction protection and deletion downgrade, async metadata match `job_id` persistence, import review focus restoration, and Save Vault preview fingerprints that include game `save_paths`.
+
+### Corrections to 3.1.0
+
+Confirmed defects in 3.1.0 that are fixed in 3.2.0, documented per ADR 0064:
+
+- Native Rust Quick Resume capture was not wired into normal launches, and bundled RetroArch templates pointed battery SRAM at the savestate file instead of using isolated `--appendconfig`.
+- Native Rust session tracking waited only on the direct child, so URI openers and wrapper scripts that exited early ended sessions before the game finished.
+- Native Rust session close did not run configured on-close Save Vault snapshots or ZIP backups, so `save_vault_on_close` and `backup_on_close` produced no on-close backup under `openbox-server` in 3.1.0.
+- Partial Save Vault restores (`counts.error > 0`) displayed a success toast instead of the partial failure and retained safety snapshot.
+- The native Rust session recap producer bypassed the `track_session_history` and `session_recap_enabled` privacy toggles.
+- Python no-plan LaunchBox and ES-DE apply validated a freshly computed token instead of the client-submitted preview token.
+
+### Known limits in 3.2.0
+
+- Quick Resume is verified on Linux x86_64 against controlled RetroArch and MAME harnesses plus Flatpak CLI probes; hands-on play with live libretro cores and Quick Resume on Windows and macOS are not yet verified. It does not suspend arbitrary PC processes, sync saves across devices, or guarantee recovery after a crash or power loss.
+- Multi-file Save Vault restores pre-check hashes and keep a mandatory safety snapshot, but cannot guarantee OS-level atomicity across files if a mid-restore disk or permission error occurs.
+- The macOS bundle is ad-hoc signed, so first launch and ad-hoc updates need **System Settings > Privacy & Security > Open Anyway**. Linux-only features stay hidden on Windows and macOS by design.
+- OpenBox 1.19 cannot read a schema 7 library, Windows paths over 260 characters depend on the system long-path opt-in, and Flathub submission is tracked separately.
+
+[OpenBox 3.2.0 release notes](https://github.com/vindeckyy/OpenBoxGL/blob/master/docs/RELEASE_NOTES.md) · [Upgrade guide](https://github.com/vindeckyy/OpenBoxGL/blob/master/docs/upgrade-3.2.md) · [Compare v3.1.0...v3.2.0](https://github.com/vindeckyy/OpenBoxGL/compare/v3.1.0...v3.2.0)
+
+## 3.1.0 (2026-12-01): Hardened Rust Core, Cleaner Tree
+
+The first hardening release on the Rust core. The scheduler and CLI surface that 3.0 left unwired in `openbox-server` are connected, Windows gains process-tree pause and resume, the repository tree is consolidated, and a long list of HTTP, state-store, and security parity defects is closed. Library schema 7 is unchanged. Defects found in this release after it shipped are listed under Corrections to 3.1.0 in the 3.2.0 entry above.
+
+### Added
+
+- **Rust daemon wiring and CLI flags.** File and stderr logging (`OPENBOX_DEBUG`, `RUST_LOG`), the durable media queue worker, `startup_commands` and `shutdown_commands`, and a startup tick plus hourly maintenance tick running tray recent games, due Time Capsules, scheduled health scans and launch audits, auto-backups, auto Save Vault passes, and Deal Radar polls. The CLI gains `--app-window`, `--no-app-window`, `--bigbox`, `--width`, `--fullscreen-width`, `--height`, `--fullscreen-height`, `--resolution`, and `--backup --keep <n>`.
+- **Windows process-tree pause and resume**, gamescope window tagging with a browser launcher, reattached session watchers after a server restart, and live session recaps with pause time excluded from playtime.
+- **Typed external HTTP options** over a shared pooled, SSRF-hardened client, plus a dedicated no-proxy loopback client for deeplinks.
+
+### Changed
+
+- **Repository layout consolidation (ADR 0117).** Flat runtime Python modules move into `app/`, native host sources into `native/`, desktop and Flatpak packaging into `packaging/`, and `build_appimage.sh` and `run_all_tests.sh` into `scripts/`. Launchers, `web_app.py`, `index.html`, and the release public key stay at the root.
+- **Lazy 64 KiB file streaming and non-blocking HTTP dispatch.** Synchronous handlers run on a blocking pool under a 30-second timeout (`504 REQUEST_TIMEOUT`), and the SQLite FTS5 read model becomes a persistent debounced rebuild worker that enables itself at 5,000 games.
+
+### Fixed
+
+- Library projection and integrity-report parity with the Python reference, including live Save Vault summaries in `/api/v2/library/integrity` and `--check-library`.
+- Double-launch races, supervisor thread failure, state-store lock ordering, and backup durability (fsynced `.bak` temp files, locks held across recovery and migration).
+- HTTP parity and graceful shutdown: `405` with `Allow: GET, POST` for unsupported methods, weak `W/` `If-None-Match`, `400 RANGE_PARSE_ERROR`, and bounded job, SSE, and webhook shutdown draining.
+- Windows, macOS, YAML, and Flatpak probing parity, including direct Win32 `ShellExecuteW` instead of `cmd /C start` and typed libproc process identity on macOS.
+
+### Security
+
+- HTTP Host, path traversal, and token redaction hardening on loopback, static, and locale routes, with bounded auth rate-limiter growth.
+- Expanded SSRF, redirect, and webhook DNS protections, cumulative archive extraction limits, bounded backup and save sizes, and `http://` and `https://` only for URL opening.
+
+[OpenBox 3.1.0 release notes](https://github.com/vindeckyy/OpenBoxGL/blob/master/docs/archive/release-notes-3.1.0.md) · [Compare v3.0.0...v3.1.0](https://github.com/vindeckyy/OpenBoxGL/compare/v3.0.0...v3.1.0)
+
 ## 3.0.0 (2026-11-19) — The Rust-y Box
 
 The largest release in the project. The entire Python backend is replaced by a standalone native Rust server, `openbox-server` (ADR 0115), spanning 15 workspace crates, 170 migrated backend modules, and 417 HTTP endpoints (413 public `/api/v2/*` routes plus 4 `/api/host/*` native-window routes). Every packaged build ships the Rust binary with **zero bundled CPython**. Formal scale graduates to **50,000 games** (ADR 0116). Five new player features ship alongside a desktop UI and usability redesign. Library schema 7 is unchanged: a 2.0 or 2.1 library opens without migration.
@@ -46,7 +118,7 @@ The largest release in the project. The entire Python backend is replaced by a s
 - Linux-only features stay unavailable on Windows and macOS by design.
 - Xbox PC package scanning and owned-but-uninstalled GOG, EA, and Ubisoft catalogs are not imported.
 
-[OpenBox 3.0.0 release notes](https://github.com/vindeckyy/OpenBoxGL/blob/master/docs/RELEASE_NOTES.md) · [Upgrade to 3.0](/upgrading-3-0/) · [API 3.0 changes](/reference/api/three-zero/) · [Compare v2.1.0...v3.0.0](https://github.com/vindeckyy/OpenBoxGL/compare/v2.1.0...v3.0.0)
+[OpenBox 3.0.0 release notes](https://github.com/vindeckyy/OpenBoxGL/blob/master/docs/archive/release-notes-3.0.0.md) · [Upgrade to 3.0](/upgrading-3-0/) · [API 3.0 changes](/reference/api/three-zero/) · [Compare v2.1.0...v3.0.0](https://github.com/vindeckyy/OpenBoxGL/compare/v2.1.0...v3.0.0)
 
 ## 2.1.0 (2026-11-02) — The 2.0 contracts made permanent
 
@@ -115,7 +187,7 @@ A major release. The library upgrades to **format 7** on first launch (with `lib
 - Linux-only features stay unavailable on Windows and macOS by design.
 - The `media_manifest_enabled` setting is stored but has no consumer yet; the manifest records unconditionally.
 
-[OpenBox 2.0.0 release notes](https://github.com/vindeckyy/OpenBoxGL/blob/master/docs/RELEASE_NOTES.md) · [API 2.0 changes](/reference/api/two-zero/)
+[OpenBox 2.0.0 release notes](https://github.com/vindeckyy/OpenBoxGL/blob/master/docs/archive/release-notes-2.0.0.md) · [API 2.0 changes](/reference/api/two-zero/)
 
 ## 1.19.1 (2026-10-28) — Platform parity
 
@@ -914,9 +986,5 @@ The first public builds: the local web UI and native Tk interface, folder and st
 
 - [Installation](/install/)
 - [Updating](/updating/)
-- [Security policy](/policies/security/)
-
-## Related pages
-
-- [Roadmap](/roadmap/) — what is shipping next and what is deferred.
-- [Security](/policies/security/) — supported versions and what each release closed.
+- [Roadmap](/roadmap/): what is shipping next and what is deferred.
+- [Security policy](/policies/security/): supported versions and what each release closed.

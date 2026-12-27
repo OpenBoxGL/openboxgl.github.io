@@ -3,13 +3,13 @@ title: How OpenBoxGL works
 description: A code-level guide to startup, state, imports, launching, sessions, jobs, plugins, webhooks, and the local API.
 ---
 
-<Callout type="note" title="Read this with the 3.0 architecture page">
-The shipped 3.0 backend is the Rust `openbox-server`; see [System architecture](/reference/architecture/) for the crate map, state store, native hosts, and job model. The sections below describe the **Python fallback** (`OPENBOX_BACKEND=python`, Python 3.11+) and are kept as a code-level reference for that path. Where a section names `web_app.py`, `handlers/`, `pkg/`, or `plugin_runner.py`, read it as fallback-only.
+<Callout type="note" title="Read this with the architecture page">
+The shipped backend is the Rust `openbox-server` (current release 3.2.0); see [System architecture](/reference/architecture/) for the crate map, state store, native hosts, and job model. The sections below describe the **Python fallback** (`OPENBOX_BACKEND=python`, Python 3.11+) and are kept as a code-level reference for that path. Where a section names `web_app.py`, `handlers/`, or `pkg/`, read it as fallback-only. The v2 plugin runner is `app/plugin_runner_v2.py` in both paths; the v1 `plugin_runner.py` was removed in 3.0.
 </Callout>
 
-This page is for developers and maintainers who want to follow a real OpenBoxGL operation through the code. It starts at process startup, follows a library entry through import and launch, then covers the workers and extension points that sit around that path. The 3.0 Rust path has the same boundaries; the implementation lives in `crates/openbox-cli`, `crates/openbox-http`, `crates/openbox-store`, `crates/openbox-runtime`, and the domain crates.
+This page is for developers and maintainers who want to follow a real OpenBoxGL operation through the code. It starts at process startup, follows a library entry through import and launch, then covers the workers and extension points that sit around that path. The Rust path has the same boundaries; the implementation lives in `crates/openbox-cli`, `crates/openbox-http`, `crates/openbox-store`, `crates/openbox-runtime`, and the domain crates.
 
-OpenBoxGL has a local application core with one presentation layer served by two hosts. The web UI is the loopback HTTP server; on Linux the native window is a small C WebKitGTK shim that spawns `openbox-server --no-browser` (or `python3 web_app.py --no-browser` when `OPENBOX_BACKEND=python`) and renders the identical `index.html`, and on Windows the WebView2 host `native_host_win.c` plays the same role (see [Windows](/windows/)). Both hosts use the same data directory and state-store rules for durable library data, and both run the same server process, so there is no second presentation stack to keep in parity.
+OpenBoxGL has a local application core with one presentation layer served by three native hosts plus the browser. The web UI is the loopback HTTP server; on Linux the native window is a small C WebKitGTK shim that spawns `openbox-server --no-browser` by default (or `python3 web_app.py --no-browser` when `OPENBOX_BACKEND=python` forces the fallback, or when no server binary is found) and renders the identical `index.html`. On Windows the WebView2 host `native_host_win.c` plays the same role (see [Windows](/windows/)), and on macOS the WKWebView host `native_host_mac.m` does (see [macOS](/macos/)). All hosts use the same data directory and state-store rules for durable library data, and all run the same server process, so there is no second presentation stack to keep in parity.
 
 That distinction explains most of the architecture. Durable facts such as games, settings, playlists, queue entries, notifications, and completed history belong in `library.json`. Temporary facts such as an open dialog, an active browser selection, a running `Popen` object, or a queued worker live in memory and disappear when their process stops.
 
@@ -33,8 +33,9 @@ The application is easiest to understand as a set of boundaries around one local
 
 ```text
 AppImage or source entry point
- -> native_host (C WebKitGTK) or web_app.py --web
- -> on Windows: openbox.cmd / openbox.ps1 -> native_host.exe (WebView2) or web_app.py --web
+ -> native_host (C WebKitGTK) spawning openbox-server (default) or web_app.py (fallback), or --web in a browser
+ -> on Windows: openbox.cmd / openbox.ps1 -> native_host.exe (WebView2) spawning openbox-server.exe or the Python fallback
+ -> on macOS: OpenBox.app (WKWebView) spawning the bundled openbox-server or the Python fallback
  -> environment and data-directory selection
  -> JsonStateStore and library bootstrap
  -> native window or browser shell
@@ -59,11 +60,11 @@ Launch path
  -> save backup, integrations, stop event, and after_session plugins
 ```
 
-The composition root is `web_app.py`, which owns the loopback server and the domain logic. The native host is `native_host.c`, a C shim that spawns `web_app.py --no-browser` and renders its `index.html` in a WebKitGTK window; Windows uses the WebView2 host `native_host_win.c`, which spawns `python.exe -B web_app.py --no-browser` and is shipped compiled as `native_host.exe` in the release zip. Shared launch and data-directory entry points live in `openbox.py`. Persistence rules are in `state_store.py`. The single renderer is `index.html`; other modules own narrower rules, such as archive safety, import adapters, metadata, saves, integrations, plugins, themes, and jobs.
+In the shipped path the composition root is the Rust `openbox-server` (`crates/openbox-cli`); in the Python fallback it is `web_app.py`, which owns the loopback server and the domain logic for that path. The Linux native host is `native/native_host.c`, a C shim that spawns `openbox-server --no-browser` by default (the Python fallback only when forced or when no server binary is found) and renders its `index.html` in a WebKitGTK window; Windows uses the WebView2 host `native/native_host_win.c`, shipped compiled as `native_host.exe` in the release zip, and macOS uses the WKWebView host `native/native_host_mac.m`. Shared launch and data-directory entry points live in `openbox.py`. Persistence rules are in `state_store.py`. The single renderer is `index.html`; other modules own narrower rules, such as archive safety, import adapters, metadata, saves, integrations, plugins, themes, and jobs.
 
 ## Startup and process ownership
 
-The normal native startup path is `native_host` spawning `web_app.main()` with `--no-browser`. The web development path is `web_app.main()` directly. The shell scripts and AppImage wrapper select which host runs, but they do not become a second application layer. On Windows the launchers are `openbox.cmd`, `openbox.ps1`, and `openbox-native.ps1`, which run `native_host.exe` when it is present and otherwise fall back to the browser app window; `--web` forces the browser UI.
+The normal native startup path is a native host spawning `openbox-server --no-browser`; the Python fallback path below is the host spawning `web_app.main()` with `--no-browser`, and the web development path for the fallback is `web_app.main()` directly. The shell scripts and AppImage wrapper select which host runs, but they do not become a second application layer. On Windows the launchers are `openbox.cmd`, `openbox.ps1`, and `openbox-native.ps1`, which run `native_host.exe` when it is present and otherwise fall back to the browser app window; `--web` forces the browser UI.
 
 ### Web UI startup order
 
@@ -93,17 +94,18 @@ The server asks the operating system for port `0`, which means the final port is
 
 Configured startup and shutdown commands are parsed with `shlex.split()` on POSIX and MSVCRT quoting on Windows (`pkg/platform_compat.split_command()`). Their first executable path is expanded, and the command runs in a new process session on POSIX or a new process group on Windows (`launch_kwargs()`). Startup command failures are logged or ignored by the current implementation rather than becoming a different application startup mode.
 
-### Two hosts, one server, one durable data boundary
+### Three native hosts, one server, one durable data boundary
 
 | Host | Entry point | Owns | Does not own |
 | --- | --- | --- | --- |
-| Native window | `native_host` (spawns `web_app.py --no-browser`) | Window chrome, single instance, tray, geometry, native dialogs | Application logic, HTTP routes |
-| Native window (Windows) | `native_host.exe` from `native_host_win.c` (spawns `python.exe -B web_app.py --no-browser`) | Same chrome surface over WebView2: single instance per data directory, tray icon, geometry, native dialogs, `openbox://` deeplinks | Application logic, HTTP routes |
+| Native window (Linux) | `native_host` (spawns `openbox-server --no-browser`, or `web_app.py --no-browser` in the fallback) | Window chrome, single instance, tray, geometry, native dialogs | Application logic, HTTP routes |
+| Native window (Windows) | `native_host.exe` from `native/native_host_win.c` (spawns `openbox-server.exe --no-browser`, or `python.exe -B web_app.py --no-browser` in the fallback) | Same chrome surface over WebView2: single instance per data directory, tray icon, geometry, native dialogs, `openbox://` deeplinks | Application logic, HTTP routes |
+| Native window (macOS) | `OpenBox.app` from `native/native_host_mac.m` (spawns the bundled `openbox-server`, or the Python fallback) | Same chrome surface over WKWebView: tray, geometry, native dialogs, `openbox://` deeplinks | Application logic, HTTP routes |
 | Web UI | `web_app.py` and `index.html` | HTTP routes, Big Box, integrations, plugin hooks, live process maps, session events | A durable browser database or a separate library format |
 
-Both hosts run the same server and the same `index.html`, so they share one durable data boundary and one code path. The lock serializes normal state-store transactions across processes. It does not make every in-memory view instantly consistent, and it cannot protect a process that edits `library.json` directly without using the store's lock.
+All three native hosts and the browser run the same server and the same `index.html`, so they share one durable data boundary and one code path. The lock serializes normal state-store transactions across processes. It does not make every in-memory view instantly consistent, and it cannot protect a process that edits `library.json` directly without using the store's lock.
 
-The native host is deliberately dumb: it owns chrome, not rules. Every business rule stays in the Python server, so a feature is available in both hosts automatically.
+The native host is deliberately dumb: it owns chrome, not rules. Every business rule stays in the server (Rust by default, Python in the fallback), so a feature is available in every host automatically.
 
 ### Durable state and process-local state
 
@@ -112,8 +114,8 @@ The native host is deliberately dumb: it owns chrome, not rules. Every business 
 | Durable library state | Games, profiles, settings, playlists, queue, notifications | Survives restart | `library.json` |
 | Durable completed-session state | Game name, start time, seconds, exit code when history tracking is enabled | Survives restart | `library.json` history |
 | Durable files | Media, save archives, library backups, themes, plugins, metadata database | Survives restart | Data-directory subdirectories |
-| Web runtime state | `RUNNING`, `PROCESSES`, `SESSION_EVENTS`, server caches | One server process | Python memory |
-| Worker state | Job records, cancellation events, feature-specific progress maps | One process | Python memory, with some result files persisted by workers |
+| Web runtime state | `RUNNING`, `PROCESSES`, `SESSION_EVENTS`, server caches | One server process | Server process memory |
+| Worker state | Job records, cancellation events, feature-specific progress maps | One process | Server process memory, with some result files persisted by workers |
 | Browser state | Selected game, filters, open menus, dialog contents, polling timers | One browser page | JavaScript memory and the URL where applicable |
 
 Completed history is worth calling out. Normal session history records store the game name, start time, duration, and exit code. They do not store the stable game ID in the session record. Stable IDs protect active references such as current launch resolution, queue entries, playlists, and API requests. They do not turn an old name-based history row into a durable foreign-key record.
@@ -172,7 +174,7 @@ The environment variable must be available before startup selects `DATA`. An `.e
  "format": "openbox-library",
  "schema_version": 7,
  "library_id": "<ulid>",
- "created_with": "3.0.0",
+ "created_with": "<current app version>",
  "path_mode": "absolute",
  "library_root": "",
  "games": [],
@@ -183,10 +185,14 @@ The environment variable must be available before startup selects `DATA`. An `.e
  "queue": [],
  "notifications": [],
  "ui_state": {},
+ "active_sessions": [],
  "trash": [],
  "party_decks": [],
  "emulator_settings": {},
- "achievement_overrides": {}
+ "achievement_overrides": {},
+ "deals": {"watchlist": [], "prices": {}, "last_poll_at": ""},
+ "time_capsules": [],
+ "itinerary": null
 }
 ```
 
@@ -367,7 +373,7 @@ The direct fallback requires an executable file in the Web UI launch path. On PO
 
 The Web UI can apply a configured performance profile before spawning. The `apply_perf` setting gates that behavior as `off`, `auto`, or `always`; restoration is attempted after the session and is treated as bookkeeping that should not replace the session result.
 
-The `before_launch` plugin chain receives a JSON payload and may rewrite `args` and `cwd`, or return a cancellation. Valid JSON with structurally invalid launch data is different from a plugin crash. A crash, timeout, invalid JSON, or non-dictionary result passes the previous payload through. An invalid `args` or `cwd` result aborts the launch before `Popen`, because running a malformed command is less useful than reporting the validation error.
+The `before_launch` plugin chain receives a JSON payload and may rewrite `args` and `cwd`, or return a cancellation. Valid JSON with structurally invalid launch data is different from a plugin crash. A crash, timeout, invalid JSON, or non-dictionary result is an error frame, so that plugin is skipped and the previous payload passes through. Structurally invalid `args` or `cwd` (missing keys, empty argv, non-string parts, a swapped binary, or an out-of-bounds `cwd`) is likewise discarded with a logged warning and the original command runs. Only `{"cancel": true}` aborts the launch.
 
 ### Process ownership
 
@@ -457,7 +463,7 @@ Supported hooks are the base hooks plus the capability hook required by a declar
 | Hook | Called from | Contract |
 | --- | --- | --- |
 | `library` | Public library projection | May rewrite the games list. Cached briefly and skipped in safe mode. |
-| `before_launch` | After command and profile resolution | May rewrite `args` and `cwd`, or cancel. Invalid structure aborts launch. |
+| `before_launch` | After command and profile resolution | May rewrite `args` and `cwd`, or cancel. Invalid structure is discarded with a warning and the original command runs; only `{"cancel": true}` aborts. |
 | `after_session` | After session bookkeeping and stop event | Observes the completed session. Its return value is discarded. |
 | `command` | Palette and command surfaces | Runs an interactive command; its output is shown to the caller. |
 | `library_source` | Import surfaces | Publishes a library importer that returns games for the shared import flow. |
@@ -466,7 +472,7 @@ Supported hooks are the base hooks plus the capability hook required by a declar
 
 Capability hooks receive a bounded data bag, plugin settings, and a credential store, and may request read-only library, achievement, profile, activity, leaderboard, catalog, metadata, and media services. The host executes those requests and re-invokes the hook once; there is no standalone `services` hook. Backups exclude the capability credential store.
 
-Each invocation starts `plugin_runner.py` as a separate Python process. JSON travels over stdin and stdout. Input and output are capped at 2 MiB, legacy hooks have a five-second budget (capability hooks get 10 to 30 seconds depending on the capability), and the child environment removes `PYTHONPATH`, `PYTHONHOME`, `LD_PRELOAD`, and `LD_LIBRARY_PATH` while setting `PYTHONNOUSERSITE=1`.
+Each invocation of a `.py` entry starts `app/plugin_runner_v2.py` as a separate Python process (a native executable entry runs directly). JSON Lines frames travel over stdin and stdout. Input is capped at 2 MiB and output at 4 MiB, base hooks have a five-second budget (capability hooks get 10 to 30 seconds depending on the capability), and the child environment removes `PYTHONPATH`, `PYTHONHOME`, `LD_PRELOAD`, and `LD_LIBRARY_PATH`, strips any variable whose name contains a sensitive substring such as `TOKEN` or `OPENBOX_` (case-insensitive), and sets `PYTHONNOUSERSITE=1`. A missing hook function or a non-dict return is an error frame, not an echo of the input.
 
 This boundary isolates crashes, timeouts, malformed output, and nonzero exits from the main process. It does not sandbox a trusted local plugin. The child still has the user's privileges and can read or modify files available to that account. On Linux the runner is additionally wrapped in a bubblewrap sandbox when `bwrap` is available; on Windows `bwrap` does not exist, so plugins are skipped with a warning unless `OPENBOX_ALLOW_UNSANDBOXED_PLUGINS=1`, which runs them unsandboxed as a plain subprocess. `OPENBOX_SAFE_MODE=1` skips plugin hooks and disables the webhook dispatcher, making it the first diagnostic setting for plugin-caused failures.
 
@@ -496,7 +502,7 @@ The same local-first design creates a consistent failure pattern across features
 | Archive member | Archive preflight and staged extraction | Existing extraction cache remains intact |
 | Game command | `build_launch()` and plugin output validation before `Popen` | No half-started session |
 | State document | State-store load and normalization | Primary is preserved; API reports recovery state |
-| Plugin output | Parent process after child returns | Previous payload remains, except malformed launch structure aborts launch |
+| Plugin output | Parent process after child returns | Previous payload remains; malformed launch structure is discarded with a warning and the original command runs, and only `{"cancel": true}` aborts |
 | Webhook destination | Save and test paths, then delivery workers | Originating operation continues; delivery status records failure |
 | Background job | Worker and feature status map | Committed partial results remain possible; job status becomes error |
 
@@ -512,7 +518,7 @@ Those controls do not create multi-user authentication, remote tenancy, or a sec
 
 ## Tests as architecture contracts
 
-The repository's tests are standalone `test_*.py` scripts collected by `run_all_tests.sh`. On Windows there is no bash, so `python -B scripts\run_windows_tests.py` runs every `tests/test_*.py` in a subprocess with a 120-second timeout per file, and the individual `scripts/check_*.py` gates run directly; `make check` remains the full Linux gate. They use temporary directories, real subprocesses, threaded HTTP handlers, migrations, locks, archives, and integration fixtures. That makes the tests useful for tracing boundaries, not only for checking individual functions.
+The repository's tests are standalone `test_*.py` scripts collected by `scripts/run_all_tests.sh`. On Windows there is no bash, so `python -B scripts\run_windows_tests.py` runs every `tests/test_*.py` in a subprocess with a 120-second timeout per file, and the individual `scripts/check_*.py` gates run directly; `make check` remains the full Linux gate. They use temporary directories, real subprocesses, threaded HTTP handlers, migrations, locks, archives, and integration fixtures. That makes the tests useful for tracing boundaries, not only for checking individual functions.
 
 | Contract | Representative tests |
 | --- | --- |
@@ -538,7 +544,7 @@ Use the nearest owner for a change, then follow the path across boundaries:
 | New import source | `importers.py`, `parity_import.py`, focused adapter | Normalized record shape, duplicate behavior, source failure, import API tests |
 | New launch behavior | `openbox.py`, `web_app.py`, `archives.py` | Tokens, executable validation, process group, plugin ordering, exit cleanup |
 | New long-running work | `job_manager.py`, feature status maps, route | Accepted response, polling, cancellation, retry, restart behavior |
-| New plugin hook | `plugins.py`, `plugin_runner.py`, `automation.py` if observable | Payload size, timeout, failure pass-through, safe mode, hook tests |
+| New plugin hook | `app/plugins.py`, `app/plugin_runner_v2.py`, `app/automation.py` if observable | Payload size, timeout, failure pass-through, safe mode, hook tests |
 | New theme capability | `stock_themes.py`, `themes/`, theme route | Preservation semantics, authenticated serving, browser rendering |
 | New webhook event | `automation.py`, publishing call site, docs | Event allowlist, payload size, signature, queue overflow, delivery status |
 | New restore or backup behavior | `parity_backup.py`, `state_store.py`, `backend_io.py` | Symlink and containment checks, atomicity, running-session guard, recovery tests |
@@ -552,13 +558,13 @@ A cross-cutting feature should be implemented from the durable boundary outward:
 5. add the route and JSON shape;
 6. add browser loading, success, error, empty, disabled, focus, and cancellation behavior where applicable;
 7. add tests at every crossed boundary;
-8. run `./run_all_tests.sh` and the packaging checks when the distribution path changes (`python -B scripts\run_windows_tests.py` plus the `scripts/check_*.py` gates on Windows, where bash and `make check` are not available).
+8. run `./scripts/run_all_tests.sh` and the packaging checks when the distribution path changes (`python -B scripts\run_windows_tests.py` plus the `scripts/check_*.py` gates on Windows, where bash and `make check` are not available).
 
 Keep `web_app.py` as orchestration when a feature already has a focused owner. Keep `index.html` responsible for browser state, rendering, and feedback rather than filesystem, process, or persistence rules. That separation is the main way to keep a large single-file browser surface from becoming a second backend.
 
 ## Where to go next
 
-- [Interfaces and data](/interfaces-and-data/) for the two hosts and the data-directory layout.
+- [Interfaces and data](/interfaces-and-data/) for the hosts and the data-directory layout.
 - [Data and recovery](/reference/data-and-recovery/) for schema caps, recovery routes, and write details.
 - [Command tokens](/reference/command-tokens/) for launch command construction.
 - [Emulators and launching](/guides/emulators-and-launching/) for profiles and dependencies.

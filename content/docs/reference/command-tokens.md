@@ -22,7 +22,7 @@ The Rust launch engine resolves the command in `crates/openbox-emulators/src/def
 | `{heroic_app_id}` | Heroic application ID (`heroic_app_id` field) | `1091500` |
 | `{lutris_id}` | Lutris game identifier (`lutris_id` field) | `1` |
 | `{EmulatorDir}` | Parent directory of the resolved emulator executable | `/usr/bin` |
-| `{retroarch_core}` | Core file name the game uses (v1.16.1+), expanded from the emulator definition before anything else. Set by choosing a per-game core in Launch check, or left empty to use the definition's default. The per-platform `emulator_platform_settings` override is applied by the Python fallback only; the Rust launch engine does not consume it yet. | `snes9x_libretro.so` |
+| `{retroarch_core}` | Core file name the game uses (v1.16.1+), expanded from the emulator definition before anything else. Set by choosing a per-game core in Launch check, or left empty to use the definition's default. When the game has no explicit core, the per-platform `emulator_platform_settings` override supplies one; the Rust launch engine consumes that override (adapter, core, and `extra_args`) the same way the Python fallback does. | `snes9x_libretro.so` |
 | `{DataDir}` | OpenBox user data directory | `/home/you/.local/share/openbox-game-launcher` |
 
 `{Path}` is a plain alias of `{path}` and substitutes the same value. The append heuristic is case-insensitive, so `{Path}` is recognised and the path is not appended a second time.
@@ -38,7 +38,7 @@ Emulator-def `state:` templates can use these additional tokens, resolved per ga
 | `{state_name}` | State name OpenBox assigns inside the state directory | MAME `-state {state_name}` |
 | `{state_config}` | Path to the generated adapter config fragment (RetroArch auto-save into `state_dir`, command net enabled) | RetroArch `--appendconfig {state_config}` |
 
-When a game has no per-game `launch` command, resolution walks the precedence chain: a matching emulator adapter from `emulator_defs/` first, then the platform profile from `profiles`, then platform detection. The definition packs and `discover_profiles` provide defaults such as `dosbox {path}`, `dolphin-emu -b -e {path}`, and `pcsx2-qt {path}`. A per-game `launch_profile` is applied by the Python fallback only; the Rust launch engine does not consult it yet, so use a per-game command or adapter when you need a specific profile. See [Emulators and launching](/guides/emulators-and-launching/#launch-precedence-hierarchy) for the full five-level order.
+When a game has no per-game `launch` command, resolution walks the precedence chain: a matching emulator adapter from `emulator_defs/` first, then the platform profile from `profiles`, then platform detection. The definition packs and `discover_profiles` provide defaults such as `dosbox {path}`, `dolphin-emu -b -e {path}`, and `pcsx2-qt {path}`. A per-game `launch_profile` naming an entry in `profiles` is honored by the Rust launch engine as well as the Python fallback: that profile replaces the platform profile for the launch. See [Emulators and launching](/guides/emulators-and-launching/#launch-precedence-hierarchy) for the full five-level order.
 
 ## Substitution behavior
 
@@ -46,7 +46,7 @@ When a game has no per-game `launch` command, resolution walks the precedence ch
 - If a game command or platform profile does not contain `{path}`, `{ImagePath}`, `{app_id}`, `{lutris_id}`, or `{heroic_app_id}`, the resolved path is appended as the final argument. Matching is case-insensitive, so `{Path}` counts.
 - A `.sh` file with no command launches as `bash <path>` (or `sh` when `bash` is unavailable).
 - Paths containing spaces stay intact because substitution happens per-argument after the command is split with POSIX shell quoting (Linux/macOS) or Windows command-line quoting, and the resulting parts are spawned directly without a shell. Quote the marker in your command when the target executable expects a single argument.
-- Storefront imports set their own tokenized commands: Steam uses `steam -applaunch {app_id}` (or `flatpak run com.valvesoftware.Steam -applaunch {app_id}`, or `xdg-open steam://rungameid/{app_id}`), Heroic uses `xdg-open heroic://launch/legendary/{heroic_app_id}`, and Lutris uses `lutris:rungameid/{lutris_id}`.
+- Storefront imports set their own tokenized commands: Steam uses `steam -applaunch {app_id}` (or `flatpak run com.valvesoftware.Steam -applaunch {app_id}`, or `xdg-open steam://rungameid/{app_id}`), Heroic uses `xdg-open heroic://launch/<runner>/{heroic_app_id}`, where `<runner>` is the game's Heroic runner (`legendary`, `gog`, and so on, not always `legendary`), and Lutris uses `<lutris command> lutris:rungameid/{lutris_id}`, where the command is the resolved Lutris invocation (the `lutris` binary or its Flatpak form), not the bare URI.
 - After substitution, OpenBox applies emulator settings when the emulator is managed: MAME flags are inserted before the final ROM argument, and a RetroArch `--appendconfig` file is attached before the final ROM argument. A platform's extra launch arguments are then appended last. See [MAME and RetroArch settings](/guides/emulators-and-launching/#mame-and-retroarch-settings).
 
 Example:
@@ -67,7 +67,7 @@ A launch fails with a validation error before any process starts when:
 - No command resolves — no per-game command, matching adapter, or platform profile — and the file is not executable. The Python fallback raises `"<name> has no launch command and its file is not executable. Set a launch command for the platform in Emulator profiles, or per-game in Edit game."`; the Rust engine falls through to a direct spawn and reports the OS spawn error instead.
 - An archive extraction fails because `7z`/`7zz` is missing (for non-ZIP archives): `"7z or 7zz is required to extract this archive."`
 
-A missing token value is not an error: an empty field substitutes the empty string. The `before_launch` plugin hook is part of the Python fallback; the Rust 3.0 server does not currently invoke it, so a `before_launch` plugin does not alter a Rust launch.
+A missing token value is not an error: an empty field substitutes the empty string. The `before_launch` plugin hook is part of the Python fallback; the Rust server does not currently invoke it, so a `before_launch` plugin does not alter a Rust launch.
 
 ## Archive extraction
 

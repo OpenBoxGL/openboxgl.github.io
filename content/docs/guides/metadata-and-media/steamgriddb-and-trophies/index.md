@@ -27,7 +27,7 @@ Apply and bulk match return `202` with a `job_id`; inspect it through [Backgroun
 
 ## OpenBox launcher trophies
 
-The local Trophy Case opens from the **View Trophy Case** button in the success toast that appears when a new launcher trophy is awarded. The toast expires after a few seconds, and there is no persistent Trophy Case item in the 1.18 Tools menu. **Tools → RetroAchievements account** opens the separate RetroAchievements account dialog, not this local case. The evaluator reads only the current library and recorded history. It stores earn timestamps so an award toast is shown once, but awards are never revoked when metadata or history later changes.
+The local Trophy Case opens from the **View trophy case** button in the success toast that appears when a new launcher trophy is awarded. The toast expires after a few seconds, and there is no persistent Trophy Case item in the 1.18 Tools menu. **Tools → RetroAchievements account** opens the separate RetroAchievements account dialog, not this local case. The evaluator reads only the current library and recorded history. It stores earn timestamps so an award toast is shown once, but awards are never revoked when metadata or history later changes.
 
 | Trophy | Rule |
 | --- | --- |

@@ -16,11 +16,11 @@ Open **Tools > Deal Radar**, or set:
 | `deals_min_drop_pct` | `10` | Minimum drop for an alert, 1-90. |
 | `deals_store_cc` | `"us"` | Two-letter Steam store country code. |
 
-**3.0 scheduling note:** the Rust server's hourly tick does not currently call `deals_due`, so the automatic poll does not fire under `openbox-server`. Use **Refresh now** (`POST /api/v2/deals/refresh`) until the scheduler is wired.
+The Rust server checks whether a poll is due on startup and then hourly, and polls automatically when `deals_poll_hours` has elapsed since the last poll. **Refresh prices** (`POST /api/v2/deals/refresh`) polls immediately.
 
 ## Watch a game
 
-From a game's Details pane, choose **Deal Radar watch**, or call:
+From a Steam game's Details pane, choose **Watch for deals** (under **More actions**), search Steam inside the Deal Radar dialog and choose **Watch**, or call:
 
 ```bash
 curl -X POST -H "X-OpenBox-Token: $TOKEN" \
@@ -29,7 +29,7 @@ curl -X POST -H "X-OpenBox-Token: $TOKEN" \
   http://127.0.0.1:$PORT/api/v2/deals/watch
 ```
 
-The watchlist is capped at 200 items and keeps at most 50 price points per item. **Unwatch** removes the item and purges its history. **Manual entry** adds a non-Steam title with a price you track yourself.
+The watchlist is capped at 200 items and keeps at most 50 price points per item. **Unwatch** removes the item and purges its history. Under **Track manually (non-Steam)**, **Add manual entry** adds a non-Steam title with an optional target price; **Log price / edit** records a price you track yourself.
 
 ## Alerts
 

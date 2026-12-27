@@ -101,7 +101,7 @@ Supported locales are `en`, `es`, `de`, `fr`, and `pt`. The host resolves the ac
 
 ## Hook Lifecycles & JSON Protocol
 
-OpenBox runs each hook as a child process. For a `.py` entry it starts `python3 -B plugin_runner_v2.py <entry>` (wrapped in `bwrap` when available) and sends one JSON Lines `{"type":"invoke", "hook": ..., "payload": ...}` frame. For a native entry it executes the entry directly and sends the same frame. The runner calls the function named after the hook: `def library(payload)`, `def before_launch(payload)`, `def after_session(payload)`, `def command(payload)`, `def library_source(payload)`, `def events(payload)`, `def storefront(payload)`, `def metadata(payload)`, `def media(payload)`, `def stats(payload)`, `def emulator(payload)`, or `def discovery(payload)`. If the module does not define the hook function, the payload passes through unchanged.
+OpenBox runs each hook as a child process. For a `.py` entry it starts `python3 -B plugin_runner_v2.py <entry>` (wrapped in `bwrap` when available) and sends one JSON Lines `{"type":"invoke", "hook": ..., "payload": ...}` frame. For a native entry it executes the entry directly and sends the same frame. The runner calls the function named after the hook: `def library(payload)`, `def before_launch(payload)`, `def after_session(payload)`, `def command(payload)`, `def library_source(payload)`, `def events(payload)`, `def storefront(payload)`, `def metadata(payload)`, `def media(payload)`, `def stats(payload)`, `def emulator(payload)`, or `def discovery(payload)`. If the module does not define the hook function, or the function returns something that is not a JSON object, the runner returns an error frame (`Plugin has no hook: <hook>` or `Plugin result must be an object.`); there is no pass-through fallback.
 
 ### Supported Hooks
 
@@ -111,7 +111,7 @@ The Rust 3.0 server invokes `command`, `events`, and the six capability hooks. T
 
 1. **`before_launch`**: Invoked at launch, after profile and archive resolution. Python fallback only in 3.0.
    - **Input Payload**: `{"game": {"id": 1, "name": "Chrono Trigger", "platform": "SNES", "path": "/roms/snes/ct.sfc", ...}, "args": ["retroarch", "-L", "core.so", "/roms/snes/ct.sfc"], "cwd": "/roms/snes"}`
-   - **Output Result**: `{"args": [...], "cwd": "..."}` to rewrite the launch argv/working directory, or `{"cancel": true, "error": "why"}` to abort the launch with that message. Structurally invalid output (empty argv, nonexistent `cwd`, or a different executable in `args[0]`) raises a launch validation error.
+   - **Output Result**: `{"args": [...], "cwd": "..."}` to rewrite the launch argv/working directory, or `{"cancel": true, "error": "why"}` to abort the launch with that message. Structurally invalid output (empty argv, nonexistent `cwd`, or a different executable in `args[0]`) is discarded with a warning and the original launch command runs; only `{"cancel": true}` aborts the launch.
 2. **`after_session`**: Dispatched when a game process exits.
    - **Input Payload**: the session record itself, `{"game": "Chrono Trigger", "started": "...", "seconds": 1800, "exit_code": 0, ...}`
    - **Output Result**: any dict; the result is discarded. Exceptions are caught by the runner, so a failing plugin never breaks session bookkeeping.

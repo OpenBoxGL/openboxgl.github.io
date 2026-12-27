@@ -15,8 +15,8 @@ Check for a new release. Queries the GitHub releases API for `vindeckyy/OpenBoxG
 
 ```json
 {
-  "current": "1.18.0",
-  "latest": "1.18.0",
+  "current": "3.2.0",
+  "latest": "3.2.0",
  "available": false,
  "last_checked": "<timestamp or empty>",
  "notes": "...",
@@ -344,7 +344,7 @@ Reinstalls one plugin from its catalog entry without touching its data, credenti
 <ApiEndpoint method="GET" path="/api/v2/log">
 
 
-`{"log": "<last 250 KB of openbox.log>"}`. The log redacts tokens, passwords, API keys, and authorization headers, but can contain game names and local file paths.
+`{"log": "<last 64 KiB of openbox.log>"}`. The log redacts tokens, passwords, API keys, and authorization headers, but can contain game names and local file paths.
 
 </ApiEndpoint>
 
@@ -363,7 +363,7 @@ Reinstalls one plugin from its catalog entry without touching its data, credenti
 
 ```json
 {
-  "report": "{\"report\": \"openbox-diagnostic\", \"version\": \"3.0.0\", \"install_channel\": \"appimage\", \"architecture\": \"x86_64\", \"library_count\": 42, \"schema_version\": 7, \"system\": {\"python\": \"rust-native\", \"platform\": \"linux\", \"data_dir\": \"~/.local/share/openbox-game-launcher\", \"library_bytes\": 1234567}}"
+  "report": "{\"report\": \"openbox-diagnostic\", \"version\": \"3.2.0\", \"install_channel\": \"appimage\", \"architecture\": \"x86_64\", \"library_count\": 42, \"schema_version\": 7, \"system\": {\"python\": \"rust-native\", \"platform\": \"linux\", \"data_dir\": \"~/.local/share/openbox-game-launcher\", \"library_bytes\": 1234567}}"
 }
 ```
 
@@ -408,7 +408,7 @@ Returns native host capabilities detected by the backend when running inside the
   "gamepad": "webkit",
   "fullscreen": true,
   "clipboard": true,
-  "version": "3.0.0",
+  "version": "3.2.0",
   "platform": "win32",
   "data_dir": "C:\\Users\\<you>\\AppData\\Local\\openbox-game-launcher",
   "features": { "gamescope": false, "mangohud": false, "wine": false, "faugus": false, "lutris": false, "heroic": true, "native_storefronts": true, "desktop_entry": false }

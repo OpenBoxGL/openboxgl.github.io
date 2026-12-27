@@ -10,12 +10,30 @@ The application repository's `PARITY.md` is the maintenance source for capabilit
 
 Every workflow in `PARITY.md` is marked `done`, or carries a decision status for workflows without a Linux equivalent:
 
-- <StatusBadge status="done" /> means the workflow is usable end to end. The current 3.0.x line runs on Linux (AppImage, Flatpak, source, and system installs), on Windows x86_64 and ARM64, and on macOS 11 or newer, so `done` rows apply on every platform unless the row's note, the platform notes below, or the macOS channel says otherwise.
+- <StatusBadge status="done" /> means the workflow is usable end to end. The current 3.2.x line runs on Linux (x86_64 and aarch64 AppImages, Flatpak, source, and system installs), on Windows x86_64 and ARM64, and on macOS 11 or newer, so `done` rows apply on every platform unless the row's note, the platform notes below, or the macOS channel says otherwise.
 - <StatusBadge status="partial" /> means a deliberate Linux equivalent exists but the Windows/premium surface is broader or unavailable.
 - <StatusBadge status="missing" /> means no usable equivalent yet.
 - Decision rows ("Not applicable", "Replaced by ...", "Use ... instead") mark Windows-only workflows with no Linux equivalent; they are documented as boundaries rather than implied support.
 
-Verified against **v3.0.0** (application `docs/PARITY.md`).
+Verified against **v3.2.0** (application `docs/PARITY.md`).
+
+## 3.2
+
+| Capability | Status | Notes |
+| --- | --- | --- |
+| Continue shelf, pins, and bookmarks | <StatusBadge status="done" /> | Up to 3 pinned games (`POST /api/v2/library/pins`, `409 PINS_FULL` on a fourth, `400 GAME_HIDDEN` for hidden games) on a 6-title shelf with optional Moment bookmarks, shared across desktop and Big Box (Stage, Hybrid, CoverFlow) |
+| Real process-boundary session tracking | <StatusBadge status="done" /> | Early-exiting wrappers and URI openers hand off to observed child processes under the game's install directory; PID reuse and pre-existing processes are rejected |
+| Verified Quick Resume and on-close save protection | <StatusBadge status="done" /> | Native Rust capture/load loop for RetroArch and MAME (unsafe legacy `-s {state_path}` templates refused); on-close Save Vault snapshots and ZIP save backups run natively on confirmed clean session closes, correcting the 3.1.0 gap where they did not run under `openbox-server` |
+| Direct LaunchBox / ES-DE import and Match entire library | <StatusBadge status="done" /> | Add games and Ctrl/Cmd+K entry points open the right import tab; 50-row paginated review with compact token-verified apply; `scope: "library"` whole-library metadata matching |
+| Linux aarch64 AppImage lane | <StatusBadge status="done" /> | `OpenBox-aarch64.AppImage` ships alongside `OpenBox-x86_64.AppImage` with architecture-aware self-update (ADR 0024) |
+
+## 3.1
+
+| Capability | Status | Notes |
+| --- | --- | --- |
+| Rust scheduler and CLI flags | <StatusBadge status="done" /> | Startup and hourly maintenance ticks run due Time Capsules, tray recents, scheduled health scans, auto-backup, auto Save Vault, and Deal Radar polls; `--bigbox`, `--app-window` / `--no-app-window`, dimension flags, and `--backup --keep <n>` are implemented in `openbox-server` |
+| Windows process-tree pause/resume | <StatusBadge status="done" /> | Suspends and resumes the whole process tree, not only the direct child |
+| Hardened Rust core and cleaner tree | <StatusBadge status="done" /> | Repository layout consolidation (ADR 0117), persistent FTS5 read model, 30-second request timeout (`504 REQUEST_TIMEOUT`), and `405 METHOD_NOT_ALLOWED` with `Allow: GET, POST` |
 
 ## 3.0
 
@@ -34,11 +52,11 @@ Verified against **v3.0.0** (application `docs/PARITY.md`).
 | Player's Log | <StatusBadge status="done" /> | Time Capsules unlock once at local midnight; nine milestone kinds export 1200x630 PNG cards (3.0). |
 | Backlog Itinerary | <StatusBadge status="done" /> | Capacity-bounded multi-week plans with `quick-wins`, `comeback`, and `raided` strategies (3.0). |
 | Windows ARM64 release lane | <StatusBadge status="done" /> | `OpenBox-arm64-windows.zip` and ARM64 native host built on `windows-11-arm`; `install.ps1` resolves `arm64`/`aarch64` and selects the ARM64 asset |
-| macOS notarization | <StatusBadge status="missing" /> | Notarization machinery (entitlements, `notarize_macos.sh`) is in the tree but the shipped bundle stays ad-hoc signed by maintainer decision; first launch still needs Privacy & Security > Open Anyway |
+| macOS notarization | <StatusBadge status="missing" /> | Notarization machinery (entitlements in `scripts/macos/OpenBox.entitlements`, `notarytool` submission and stapling in `scripts/build_macos_app.sh`) is in the tree, but a notarized bundle ships only when Developer ID secrets are available; otherwise the bundle stays ad-hoc signed; first launch still needs Privacy & Security > Open Anyway |
 
 ## Platform coverage
 
-The 3.0.x line runs on Linux, on Windows x86_64 and ARM64, and on macOS 11 or newer (Apple Silicon and Intel). The platform seam lives in `crates/openbox-platform` (`platform_features()`); the Python `pkg/platform_compat.py` mirrors it for the fallback. One capability contract decides which platform-specific controls each host shows: `GET /api/v2/native/capabilities` (or `GET /api/host/capabilities`) returns a `features` object, and a missing object means every feature is unavailable. See [API 1.19 changes](/reference/api/one-nineteen/).
+The 3.2.x line runs on Linux x86_64 and aarch64, on Windows x86_64 and ARM64, and on macOS 11 or newer (Apple Silicon and Intel). The platform seam lives in `crates/openbox-platform` (`platform_features()`); the Python `pkg/platform_compat.py` mirrors it for the fallback. One capability contract decides which platform-specific controls each host shows: `GET /api/v2/native/capabilities` (or `GET /api/host/capabilities`) returns a `features` object, and a missing object means every feature is unavailable. See [API 1.19 changes](/reference/api/one-nineteen/).
 
 These surfaces remain Linux-only and are not part of the Windows or macOS builds: gamescope and Game Mode, AppImage and Flatpak packaging, XDG desktop entries, `sudo make install`, Steam Deck and handheld tuning, and Flathub-aware emulator management. See [Windows](/windows/) and [macOS](/macos/) for the platform guides.
 
@@ -49,15 +67,15 @@ Since 1.19.0 the same source tree, tests, and gates run on macOS. These rows rec
 | Capability | Status | Acceptance check |
 | --- | --- | --- |
 | Native window | <StatusBadge status="done" /> | `native_host_mac.m` (WKWebView) renders the same UI in a real window, with remembered geometry, `NSStatusItem` tray and minimize-to-tray, `openbox://` deeplinks, and one instance per data directory through an `AF_UNIX` socket, with the 104-byte `sun_path` limit checked before binding (1.19.0) |
-| Universal install and verified update | <StatusBadge status="done" /> | `OpenBox-macos.zip` carries arm64 and x86_64 hosts and one merged interpreter; `scripts/install-macos.sh` verifies the release key anchor, the SHA-256 sidecar, and the Ed25519 signature before it installs `OpenBox.app`; the in-app updater swaps the bundle after the server exits and keeps `OpenBox.app.previous` (1.19.0) |
+| Universal install and verified update | <StatusBadge status="done" /> | `OpenBox-macos.zip` carries arm64 and x86_64 hosts and the universal Rust `openbox-server` with zero bundled CPython (since 3.0); `scripts/install-macos.sh` verifies the release key anchor, the SHA-256 sidecar, and the Ed25519 signature before it installs `OpenBox.app`. Upgrading means re-running `scripts/install-macos.sh --replace`; the shipped Rust server's in-app updater always errors on macOS and keeps no `OpenBox.app.previous` copy |
 | No-install app | <StatusBadge status="done" /> | The 3.0 bundle ships the universal Rust `openbox-server` and the WKWebView host with zero bundled CPython, so the app runs without Python or WebKit installed. The installer script still needs `python3` 3.11+ on `PATH` to run the release verifier; a source build needs Rust 1.92+ (3.0) |
 | Emulator detection and launch | <StatusBadge status="done" /> | Every bundled definition carries `native_exe_macos`; an app bundle resolves through `Contents/Info.plist`, and an explicit empty value means no verified macOS build, reported as not installed (1.19.0) |
 | Library data location | <StatusBadge status="done" /> | `~/Library/Application Support/openbox-game-launcher`; `OPENBOX_DATA_DIR` overrides it, and stored paths keep POSIX separators so a library moves between platforms (1.19.0) |
 | macOS saves | <StatusBadge status="done" /> | Save discovery covers Steam Cloud plus the documented macOS folders for PPSSPP, RPCS3, Dolphin, and RetroArch (1.19.0) |
-| Notarization | <StatusBadge status="missing" /> | The bundle is ad-hoc signed. The first launch needs System Settings > Privacy & Security > Open Anyway. The release signature is verified by the installer and the updater (1.19.0, ADR 0085) |
+| Notarization | <StatusBadge status="missing" /> | The bundle is ad-hoc signed. The first launch needs System Settings > Privacy & Security > Open Anyway. The release signature is verified by the installer (1.19.0, ADR 0085) |
 | AppImage and Flatpak packaging | Not applicable | Linux-only channels. The macOS artifact is the signed universal zip |
 | gamescope and Steam Game Mode presets | Not applicable | Linux-only. The preset, MangoHud, and handheld-performance controls are hidden on macOS, and `openbox --web --game-mode` (or `openbox-server --game-mode`) exits with a clear message (capability-gated by ADR 0086) |
-| Wine and Proton prefix manager | Not applicable | Wine management is a Linux surface. The panel is hidden on macOS, and `/api/wine/*` reports `available: false` (1.19.1; ADR 0086) |
+| Wine and Proton prefix manager | Not applicable | Wine management is a Linux surface. The panel is hidden on macOS, and `/api/v2/wine/*` reports `available: false` (1.19.1; ADR 0086) |
 | Flathub emulator management | Not applicable | Flathub is a Linux store. macOS emulators are installed by the user, and the install and folder-grant controls are hidden (1.19.1; ADR 0086) |
 | Plugin sandbox | Not applicable | macOS has no bubblewrap, so the no-bwrap rule applies: plugins are skipped unless trusted or the unsandboxed override is set |
 
@@ -175,7 +193,9 @@ The capability rows above are implemented by the Rust crates in `crates/` (the P
 | `parity_backup.py` | Library backups |
 | `parity_bulk_edit.py` | Bulk metadata edits and literal find/replace |
 | `parity_collections.py` | Smart collections (named query shelves) |
+| `parity_compat.py` | Compatibility report (upgrade dispositions) |
 | `parity_constellation.py` | Constellation relationship graph |
+| `parity_deals.py` | Deal Radar price watch (3.0) |
 | `parity_deeplinks.py` | Deep links |
 | `parity_discovery.py` | Discovery Center lists |
 | `parity_dna.py` | Game DNA offline smart search |
@@ -199,6 +219,7 @@ The capability rows above are implemented by the Rust crates in `crates/` (the P
 | `parity_import_policy.py` | Import policy and exclusion list |
 | `parity_insights.py` | Play insights |
 | `parity_integration_tokens.py` | Per-provider integration tokens and masking |
+| `parity_itinerary.py` | Backlog Itinerary planner (3.0) |
 | `parity_integrations.py` | Third-party integrations |
 | `parity_launch_audit.py` | Library-wide launch audit and rolling history |
 | `parity_launch_doctor.py` | Launch Doctor preflight |
@@ -215,6 +236,7 @@ The capability rows above are implemented by the Rust crates in `crates/` (the P
 | `parity_perf.py` | Performance projections |
 | `parity_picker.py` | Play picker recommendations |
 | `parity_platform_admin.py` | Platform rename/delete and media migration |
+| `parity_playerlog.py` | Player's Log, Time Capsules, and milestone cards (3.0) |
 | `parity_plugin_discovery.py` | Plugin discovery-list capability |
 | `parity_plugin_providers.py` | Plugin metadata and media provider capability |
 | `parity_plugin_services.py` | Read-only host services for capability hooks |
@@ -228,6 +250,7 @@ The capability rows above are implemented by the Rust crates in `crates/` (the P
 | `parity_repair.py` | Missing-file repair wizard |
 | `parity_resume.py` | Quick Resume state capability and storage |
 | `parity_save_tools.py` | Save tools (Ludusavi/Hoard) |
+| `parity_save_vault.py` | Save Vault snapshots (3.0) |
 | `parity_saves.py` | Saves, manifests, and selective restore |
 | `parity_screenscraper.py` | ScreenScraper matching |
 | `parity_setup_preview.py` | Setup Center preview |
@@ -239,6 +262,7 @@ The capability rows above are implemented by the Rust crates in `crates/` (the P
 | `parity_story.py` | Per-game Story timeline projection |
 | `parity_time_machine.py` | Journal timeline and revert planning |
 | `parity_tracking.py` | Play tracking |
+| `parity_trail.py` | Achievement Trail analytics (3.0) |
 | `parity_tray_recent.py` | Tray recent-game list |
 | `parity_trophies.py` | Local launcher trophies |
 | `parity_wine.py` | Wine/Proton prefix management |

@@ -64,7 +64,7 @@ The same bubblewrap masks apply to `.py` and native entries, and `plugins/openbo
 4. Installed plugins list their id, name, version, entry, hooks, capabilities, and enabled state. Toggle them on/off per plugin (persisted in `plugins-state.json`).
 5. **Reinstall** (repair) reinstalls an installed plugin from its catalog entry, or from the recorded local package when the catalog has no entry. Settings and cached stats are preserved — including for local packages, whose recorded SHA-256 is re-verified before reinstalling. The trust record is kept but re-evaluated against the new package checksum, so a reinstall with different bytes leaves the plugin untrusted and asks for approval again.
 
-Installing from the **catalog** is also possible (`GET /api/v2/plugins/catalog`, or `GET /api/v2/plugins/catalog` for the version that also reports what is already installed and the current sandbox status). The catalog browser shows each entry's author and homepage when the entry declares them. The bundled catalog ships two `local_only` documentation examples — `openbox.library-stats` and `openbox.hello-palette` — so manual installs remain the reliable path.
+Installing from the **catalog** is also possible (`GET /api/v2/plugins/catalog`, which also reports what is already installed, whether an update is available, and the current sandbox status). The catalog browser shows each entry's author and homepage when the entry declares them. The bundled catalog ships two `local_only` documentation examples, `openbox.library-stats` and `openbox.hello-palette`, so manual installs remain the reliable path.
 
 ## Settings, credentials, and storage
 
@@ -116,7 +116,7 @@ The [Plugin API reference](/reference/plugins/) documents the full contract:
 A minimal plugin that observes sessions:
 
 ```json
-{ "id": "example-observer", "name": "Example Observer", "version": "1.0.0", "hooks": ["after_session"] }
+{ "id": "example-observer", "name": "Example Observer", "version": "1.0.0", "api_version": 2, "hooks": ["after_session"] }
 ```
 
 ```python
@@ -132,6 +132,7 @@ A capability plugin declares the hook and the capability together:
   "id": "example.discovery",
   "name": "Example Discovery",
   "version": "1.0.0",
+  "api_version": 2,
   "hooks": ["discovery"],
   "capabilities": {"discovery": {"id": "example.discovery", "name": "Example lists"}}
 }

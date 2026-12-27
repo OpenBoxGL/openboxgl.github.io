@@ -15,7 +15,7 @@ The goal is a full loop: install, import one game, see it in the library, launch
 
 ## Before you start
 
-- Follow [Installation](/install/) and start OpenBox. On Linux, run the AppImage, Flatpak, or source entry point (`./openbox` or `./openbox --web`). On Windows, double-click `openbox.cmd` or run `powershell -File .\openbox.ps1` from the runtime directory; add `--web` to either one to force the browser app window instead of the native window. On macOS, open `OpenBox.app` from Applications or run `openbox` from a terminal. The full Windows path is in [Windows](/windows/), and the macOS path is in [macOS](/macos/). You should see the three-column workspace: filters on the left, an empty cover grid in the center, and the detail pane on the right.
+- Follow [Installation](/install/) and start OpenBox. On Linux, run the AppImage or Flatpak, the installed `openbox` command, or `./openbox.sh` from a source checkout; add `--web` for the browser app window instead of the native window. On Windows, double-click `openbox.cmd` or run `powershell -File .\openbox.ps1` from the runtime directory; add `--web` to either one to force the browser app window instead of the native window. On macOS, open `OpenBox.app` from `~/Applications` or run `openbox` from a terminal. The full Windows path is in [Windows](/windows/), and the macOS path is in [macOS](/macos/). You should see the three-column workspace: filters on the left, an empty cover grid in the center, and the detail pane on the right.
 - Make one folder containing a single launchable file. On Linux that is an executable `.sh` file; on Windows use an `.exe` (or a `.cmd`/`.bat` script). For a realistic first test on Linux, use a short script like this:
 
 ```bash
@@ -37,7 +37,7 @@ The workspace looks like this once you have a library entry: filters on the left
 
 <Callout type="note">
 
-**You should see:** An empty cover grid in the center with a single illustrated start card offering **Scan a folder**, **Connect a game store**, and **Add one game**. The setup dialog suggests scanning game folders or connecting storefronts with a safe, non-destructive preview before committing to your library. If the window did not open, start OpenBox from a terminal (`./openbox` or `./openbox --web` on Linux; `powershell -File .\openbox.ps1` on Windows) and read the printed error. In `--web` mode OpenBoxGL prints `http://127.0.0.1:PORT/?token=...`; open that URL yourself.
+**You should see:** An empty cover grid in the center with a single illustrated start card offering **Scan a folder**, **Connect a game store**, and **Add one game**. The setup dialog suggests scanning game folders or connecting storefronts with a safe, non-destructive preview before committing to your library. If the window did not open, start OpenBox from a terminal (`openbox --web` when installed, `./openbox.sh --web` from a source checkout on Linux; `powershell -File .\openbox.ps1` on Windows) and read the printed error. In `--web` mode OpenBox opens your browser itself unless you pass `--no-browser`, and prints a tokenless `http://127.0.0.1:PORT/` URL; the session token stays out of the printed URL and lives in `server.token` in the data directory.
 
 </Callout>
 
@@ -88,7 +88,7 @@ The workspace looks like this once you have a library entry: filters on the left
 ## Expected result
 
 - One library entry, visible as a card in the grid.
-- One completed session in the History view with a non-zero-free exit code and a play time of a few seconds.
+- One completed session in the History view with exit code 0 and a play time of a few seconds.
 - `play_count` incremented and `playtime_seconds` grown on the game card.
 
 ROMs are the deliberate exception: they require a configured platform emulator profile before they can launch. An `.nes` file with no emulator profile produces a Launch check preflight notification until you set one, by design, so nothing half-configured ever runs.
@@ -113,7 +113,7 @@ An immediate exit with a non-zero code reports "Session failed" with the exit co
 
 ### The window did not open
 
-Run the entry point from a terminal. In `--web` mode, OpenBoxGL prints `http://127.0.0.1:PORT/?token=...` and you can open that URL yourself. If the native window fails, the launcher prints an install hint for WebKitGTK and falls back to a chrome-less app window, then your default browser. On Windows the native window needs the WebView2 runtime and uses the `native_host.exe` the installer ships; a source checkout builds it with `scripts/build_native_host_windows.ps1`. If either the runtime or the host binary is missing, the launchers open the same UI in a browser app window instead, so Windows still works. The server binds to loopback only; nothing is exposed to the network.
+Run the entry point from a terminal (`openbox --web` when installed, `./openbox.sh --web` from a source checkout). In `--web` mode OpenBox opens your browser itself unless you pass `--no-browser`; the URL it prints, `http://127.0.0.1:PORT/`, is tokenless, so opening it yourself does not sign you in. The session token is in `server.token` in the data directory (API clients send it as the `X-OpenBox-Token` header). If the native window fails, the launcher prints an install hint for WebKitGTK and falls back to a chrome-less app window, then your default browser. On Windows the native window needs the WebView2 runtime and uses the `native_host.exe` the installer ships; a source checkout builds it with `scripts/build_native_host_windows.ps1`. If either the runtime or the host binary is missing, the launchers open the same UI in a browser app window instead, so Windows still works. The server binds to loopback only; nothing is exposed to the network.
 
 ### I imported the wrong folder
 
@@ -137,7 +137,11 @@ Nothing is sent anywhere: no account, no telemetry, and no network traffic unles
 - [Interfaces and data](/interfaces-and-data/) for where every file lives.
 - [Metadata and media](/guides/metadata-and-media/) for enrichment after the first import.
 
-## What's new in 1.11 through 3.0
+## What's new in 1.11 through 3.2
+
+**3.2 (Pick Up & Play)** puts a pinned Continue shelf with quit reminders and Moment bookmarks above the library grid and in Big Box, tracks the real game past early-exiting launchers, runs on-close Save Vault and ZIP backups natively in `openbox-server` with truthful recap outcomes, verifies Quick Resume checkpoints for RetroArch and MAME, and adds direct **Add games > Import from LaunchBox** and **Import from ES-DE** entry points plus **Match entire library**. It also corrects 3.1.0 defects, including on-close backups and Quick Resume capture not running in the Rust server. Schema 7 is unchanged; a 3.1, 3.0, or 2.x library opens with zero migration. See the [changelog](/changelog/).
+
+**3.1 (Hardened Rust Core, Cleaner Tree)** wires the Rust scheduler (startup and hourly auto-backup, auto Save Vault, Deal Radar polls, health rescans), the `--bigbox`, `--app-window`, dimension, and `--backup --keep` CLI flags, and Windows process-tree pause and resume, and consolidates the repository tree.
 
 **3.0** replaces the Python backend with the native Rust `openbox-server`, graduates formal support to 50,000 games, and ships Save Vault, Achievement Trail, Deal Radar, Player's Log (Time Capsules and Milestone Cards), and Backlog Itinerary. It also redesigns the library workspace and makes plugin API v2 mandatory. Library schema 7 and `/api/v2` are unchanged; a 2.0 or 2.1 library opens without migration. See the [changelog](/changelog/), [Upgrading to 3.0](/upgrading-3-0/), and [API 3.0 changes](/reference/api/three-zero/).
 

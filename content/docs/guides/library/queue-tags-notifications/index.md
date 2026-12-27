@@ -7,7 +7,7 @@ OpenBox's Queue, Tags, Notifications, and Webhooks dialogs open from the top bar
 
 <Callout type="note" title="Why these caps matter for automation">
 
-The queue is capped at **500 entries** (`play_queue.py CAP = 500`), notifications at **200**, and webhook configs at **32** (`automation.py MAX_WEBHOOKS = 32`). A full webhook queue drops the event with a failure notification rather than blocking your library, this prevents a misconfigured webhook from grinding the server to a halt. See [How OpenBoxGL works](/reference/how-it-works/#the-webhook-dispatcher) for the delivery pipeline.
+The queue is capped at **500 entries** (`CAP` in `crates/openbox-runtime/src/play_queue.rs`), notifications at **200**, and webhook configs at **32** (`MAX_WEBHOOKS` in `crates/openbox-runtime/src/webhooks.rs`). A full webhook queue drops the event with a failure notification rather than blocking your library, this prevents a misconfigured webhook from grinding the server to a halt. See [How OpenBoxGL works](/reference/how-it-works/#the-webhook-dispatcher) for the delivery pipeline.
 
 </Callout>
 
@@ -17,7 +17,7 @@ Open **Queue** to see the queue, **Play next**, **Add selected game**, and a Rem
 
 - **Enqueue** adds games at the end (or at a requested position) with an optional note.
 - **Advance** (Play next) walks forward, skipping entries whose game is missing or whose path no longer exists; those entries are marked `skip` and left in place. It returns the next playable entry or `null` when the queue is exhausted.
-- **Reorder** requires the full ordered list of current entry IDs and rejects partial lists.
+- **Reorder** takes `ordered_game_ids`, the full ordered list of the current queue's game ids, and rejects partial lists or lists that do not match the current entries.
 - **Remove** deletes the given entries. Missing games resolve to a "Missing" label with the entry retained so you can remove it.
 
 ## Tags
@@ -39,7 +39,7 @@ Since 1.17.0, notices raised by the server — cloud sync results, launch-check 
 
 ## Webhooks
 
-Webhooks deliver signed, best-effort JSON events to your own endpoints. Configure up to **32 webhooks**, each with a URL, a secret (at least 8 characters), and a comma-separated event list. Available events:
+Webhooks deliver signed, best-effort JSON events to your own endpoints. The API holds up to **32 webhooks**, each with a URL, an optional secret (no minimum length; leave it empty for unsigned deliveries), and a comma-separated event list. The **Webhook Settings** dialog edits only the first webhook in the list; use the API to manage the rest. Available events:
 
 - `session.started` and `session.stopped` (with `launch_id`, `game_id`, `name`, seconds, exit code, timestamps)
 - `queue.advanced` (from/to game and entry IDs)
@@ -50,14 +50,14 @@ Webhooks deliver signed, best-effort JSON events to your own endpoints. Configur
 - `update.installed` (version)
 - `plugin.changed` (action, plugin)
 
-Delivery is asynchronous: four background workers with a bounded queue of 128 pending items. Each delivery is a POST with `Content-Type: application/json`, `X-OpenBox-Event-Id`, `X-OpenBox-Event`, `X-OpenBox-Timestamp`, and `X-OpenBox-Signature: sha256=<hex>` (HMAC-SHA256 over `timestamp + "." + body`). Retries happen for HTTP 408, 425, 429, and 5xx, with delays of 1, 2, 4, 8 seconds (Retry-After honored and clamped to 30 seconds), default 3 attempts (max 5), default 5-second timeout (max 15). Redirects are treated as terminal failures.
+Delivery is asynchronous: a bounded queue of 128 pending items feeds a single dispatcher that spawns one delivery task per item. Each delivery is a POST with `Content-Type: application/json`, `X-OpenBox-Event-Id`, `X-OpenBox-Event`, `X-OpenBox-Timestamp`, and `X-OpenBox-Signature: sha256=<hex>` (HMAC-SHA256 over `timestamp + "." + body`). Retries happen for HTTP 408, 425, 429, and 5xx, with delays of 1, 2, 4, 8 seconds (Retry-After honored and clamped to 30 seconds), default 3 attempts (max 5), default 5-second timeout (max 15). Redirects are treated as terminal failures.
 
 Safety rules:
 
 - HTTPS is required. HTTP targets only work when `OPENBOX_ALLOW_HTTP_WEBHOOKS=1`, meant for trusted local testing.
-- URLs may not embed credentials, contain fragments, exceed 2048 characters, or resolve to unspecified, multicast, link-local, or reserved addresses. Loopback URLs whose port matches the running OpenBox server are rejected, as are loopback URLs pointing at any listening port.
+- URLs may not embed credentials, contain fragments, or exceed 2048 characters. Non-loopback targets must resolve to public addresses only, so private LAN addresses are rejected. Loopback URLs are allowed, except one whose port matches the running OpenBox server.
 - Secrets never leave the server in GET responses; the API returns a `secret_set` flag instead. Logs redact token, password, secret, API key, and authorization values.
 
-**Test** performs one synchronous `test.ping` delivery and reports `ok` with the status or an error, without exposing the response body. **Save webhook** replaces the configuration list. Delivery failures are recorded per webhook (`last_status`, `last_error`, `last_sent_at`, `last_delivery_at`) and surfaced as notifications.
+**Test webhook** performs one synchronous `test.ping` delivery and reports `ok` with the status or an error, without exposing the response body. **Save webhook** saves the dialog's webhook (the first in the list) back through the API. Delivery failures are recorded per webhook (`last_status`, `last_error`, `last_sent_at`, `last_delivery_at`) and surfaced as notifications.
 
 See [Webhooks](/integrations/webhooks/) and [API automation](/reference/api/) for request shapes.

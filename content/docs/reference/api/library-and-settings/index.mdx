@@ -93,6 +93,14 @@ Toggle a game's favorite flag by `id` or `game_id`. Returns `{"favorite": <bool>
 
 </ApiEndpoint>
 
+## Continue shelf pins
+
+<ApiEndpoint method="POST" path="/api/v2/library/pins">
+
+Pin or unpin a game on the Continue shelf (added in 3.2.0). Body: `{"action": "pin" | "unpin", "game_id": "<stable>", "expected_revision": <int>, "moment_id": "<optional>", "replace_game_id": "<optional>"}`. `expected_revision` is required and must match the shelf revision from the library projection (`continue_shelf.revision`, starting at 0); a mismatch returns `409 PIN_REVISION_CONFLICT` with the current shelf in the error detail. At most 3 games can be pinned: pinning a fourth without `replace_game_id` returns `409 PINS_FULL` (with `max_pins: 3`), and `replace_game_id` swaps the named pin out in the same write. Pinning a hidden game returns `400 GAME_HIDDEN`; an unknown game returns `404 GAME_NOT_FOUND`; a `moment_id` that does not belong to the game returns `404 MOMENT_NOT_FOUND`. Re-pinning the same game (and Moment) or unpinning a game that is not pinned is a no-op. Returns `{"ok": true, "continue_shelf": {"revision": <int>, "pins": [{"game_id": "...", "moment_id": "..."}]}}`, where `moment_id` is present only on pins tied to a Moment bookmark.
+
+</ApiEndpoint>
+
 ## Settings
 
 <ApiEndpoint method="GET" path="/api/v2/settings">
@@ -273,7 +281,7 @@ The same action resolved from a library game: `{"id"|"game_id", "action": "insta
 
 ## Per-game v2 writes
 
-These `POST` routes exist alongside the frozen v1 game-update route. Each resolves exactly one game from the payload via `game_from_payload`, which prefers a stable `game_id` (or `stable_game_id`, storefront ids, or `path`/`name`) and otherwise falls back to a numeric `id` index; a game that cannot be resolved returns `400`. None of them accept a bulk `game_ids` list. Each returns a small acknowledgement, not the public game object: `progress/set` returns `{"ok": true, "game_id", "progress"}`, `rating/set` returns `{"ok": true, "game_id", "user_rating"}`, `playtime/log` and `playtime/update` return `{"ok": true, "game_id", "entry"}`, and `notes/add`, `notes/update`, `notes/delete`, and `playtime/delete` return `{"ok": true, "game_id"}`.
+These `POST` routes are the per-game write surface; there is no v1 game-update route (v1 was removed in 2.1 and answers `410 V1_API_REMOVED`). Each resolves exactly one game from the payload via `game_from_payload`, which prefers a stable `game_id` (or `stable_game_id`, storefront ids, or `path`/`name`) and otherwise falls back to a numeric `id` index; a game that cannot be resolved returns `400`. None of them accept a bulk `game_ids` list. Each returns a small acknowledgement, not the public game object: `progress/set` returns `{"ok": true, "game_id", "progress"}`, `rating/set` returns `{"ok": true, "game_id", "user_rating"}`, `playtime/log` and `playtime/update` return `{"ok": true, "game_id", "entry"}`, and `notes/add`, `notes/update`, `notes/delete`, and `playtime/delete` return `{"ok": true, "game_id"}`.
 
 <ApiEndpoint method="POST" path="/api/v2/library/progress/set">
 

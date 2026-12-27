@@ -15,7 +15,7 @@ OpenBoxGL reads configuration from three places: the process environment, discov
 
 A `.env` file sets an environment variable only when that variable is not already set, so the process environment always wins. Unreadable or non-UTF-8 `.env` files are skipped silently; an optional `.env` must never abort startup.
 
-A `.env` file is a credential and HTTP-allowlist file only. `openbox-io/src/env_config.rs` loads just the names in `ENV_KEYS`: the provider credentials, the GitHub token aliases, `OPENBOX_ALLOW_HTTP_WEBHOOKS`, and `OPENBOX_ALLOW_HTTP_GAMEYFIN`. Every other key in the file is dropped silently, so `.env` cannot carry general settings.
+A `.env` file is a credential and HTTP-allowlist file only. `openbox-io/src/env_config.rs` loads just the names in `ENV_KEYS`: the provider credentials, the GitHub token aliases, `STRIPE_SECRET_KEY`, `OPENBOX_ALLOW_HTTP_WEBHOOKS`, and `OPENBOX_ALLOW_HTTP_GAMEYFIN`. Every other key in the file is dropped silently, so `.env` cannot carry general settings.
 
 ### Credential precedence
 
@@ -31,18 +31,18 @@ Precedence is per provider, not one global order:
 
 ## `.env` discovery order
 
-`openbox-io` checks these roots in order and loads every `.env` found:
+`openbox-io` checks these roots in order and loads every `.env` found. The first three are the same on every platform; the rest are OS-specific (`env_file_roots` in `crates/openbox-platform/src/paths.rs`), so a path that works on one OS is silently ignored on another:
 
 1. An explicit `OPENBOX_ENV_FILE` path, if set (read before the extra roots).
 2. The data directory (the extra root passed to `bootstrap_env`).
 3. The parent of the data directory.
-4. Your home directory (`~/.env`).
-5. `~/.config/openbox-game-launcher/.env`.
-6. On Windows only, `%APPDATA%\openbox-game-launcher` and `%LOCALAPPDATA%\openbox-game-launcher`.
+4. Linux: your home directory (`~/.env`), then `~/.config/openbox-game-launcher/.env`. The `~/.config` root is Linux-only.
+5. macOS: your home directory (`~/.env`), then the default data directory (`~/Library/Application Support/openbox-game-launcher/.env`, usually the same file as root 2).
+6. Windows: your home directory (`~/.env`), then `%APPDATA%\openbox-game-launcher\.env` and `%LOCALAPPDATA%\openbox-game-launcher\.env`.
 
 The current working directory and the application directory are not searched. Each `.env` file must be an owner-only regular file (no group or other permission bits; `0o600` is the usual value), must not be a symlink, and must be under 1 MiB; anything else is skipped silently. Windows has no POSIX mode bits, so there the check rejects reparse points instead and otherwise relies on the per-user profile ACL — keep `.env` inside your own profile directory.
 
-Values already in the environment are never overridden by `.env`. The template lives at `.env.example` in the repository. Put real secrets in `~/.env` or `~/.config/openbox-game-launcher/.env` only, never in a tracked file. Only the allowlisted keys are read, so a key in the file that is not in `ENV_KEYS` is ignored — a value placed in `.env` can look configured while the application never sees it.
+Values already in the environment are never overridden by `.env`. The template lives at `.env.example` in the repository. Put real secrets in `~/.env` (every platform), `~/.config/openbox-game-launcher/.env` (Linux only), or one of the other OS roots above, never in a tracked file. Only the allowlisted keys are read, so a key in the file that is not in `ENV_KEYS` is ignored: a value placed in `.env` can look configured while the application never sees it.
 
 ## Environment variables
 
@@ -56,19 +56,21 @@ Values already in the environment are never overridden by `.env`. The template l
 | `OPENBOX_ROOT` | Application asset/share root (`index.html`, `static/`, `locales/`, `themes/`, `emulator_defs/`, `plugin_runner_v2.py`). |
 | `OPENBOX_PORT` | Bind a specific `127.0.0.1` port instead of an ephemeral one (`0`, default). |
 | `OPENBOX_SAFE_MODE` | Any non-empty value (conventionally `1`) disables plugin execution and the webhook dispatcher for the whole process. Exposed as `settings.safe_mode`. Process environment only (not `.env`). |
-| `APPIMAGE` | Set automatically when running from an AppImage; the Linux updater refuses to install without it. Exposed as `settings.appimage`. The 3.0 Rust server implements the verified install step for the AppImage only; Windows and macOS use their release installers. |
+| `OPENBOX_DEBUG` | Any non-empty value (including `0`) raises the Rust server's diagnostic log level from `info` to `debug`, unless `RUST_LOG` is set. Process environment only (not `.env`). |
+| `RUST_LOG` | Standard `tracing` `EnvFilter` directive (for example `debug` or `openbox_server=debug`). When set and valid it overrides the `OPENBOX_DEBUG` default for the diagnostic log and also enables a matching log stream on stderr. Process environment only (not `.env`). |
+| `APPIMAGE` | Set automatically when running from an AppImage; the Linux updater refuses to install without it. Exposed as `settings.appimage`. The Rust server implements the verified install step for the AppImage only; Windows and macOS use their release installers. |
 | `OPENBOX_ENV_FILE` | Explicit path to a single `.env` file, checked first before the data-directory roots. Read directly from the process environment; must point at an owner-only regular file (not a symlink) or it is skipped. |
 | `OPENBOX_ALLOW_HTTP_WEBHOOKS` | Set to `1` to allow plain-HTTP webhook URLs. Required only for trusted local test targets; HTTPS is the default and safer. |
 | `OPENBOX_ALLOW_HTTP_GAMEYFIN` | Set to `1` to allow plain-HTTP Gameyfin URLs. HTTPS is the default; loopback (localhost) addresses are always allowed. |
 | `OPENBOX_ALLOW_UNSANDBOXED_PLUGINS` | Set to `1` in the process shell to allow unsandboxed plugin execution. The sandbox is disabled entirely whenever this is set, even when bubblewrap is available. Read directly from the process environment (not `.env`; it is not in `ENV_KEYS`). |
 | `OPENBOX_MEDIA_ROOTS` | Colon-separated list (`os.pathsep`) of additional absolute directories approved for scanning and media storage. The built-in `<data>/media` root counts toward the total, so at most 31 additional roots can be added. Process environment only (not `.env`). |
 | `OPENBOX_EXECUTABLE` | Optional explicit path to the emulator/launcher executable recorded when importing Steam titles for Steam Bridge. Read from the process environment at scan time; when unset, the importer uses the Steam-reported executable. Process environment only (not `.env`). |
-| `OPENBOX_ENABLE_DMABUF` | Set to `1` to enable WebKitGTK DMA-BUF rendering in the Linux native window. Disabled by default to prevent silent blank windows on AMD GPUs (including Steam Deck). Windows uses WebView2 instead and ignores this. Process environment only (not `.env`). |
+| `OPENBOX_ENABLE_DMABUF` | Presence-based: set it to any value (conventionally `1`; `0` also enables it, because the native host only checks whether the variable exists) to enable WebKitGTK DMA-BUF rendering in the Linux native window. Unset it to disable. Disabled by default to prevent silent blank windows on AMD GPUs (including Steam Deck). Windows uses WebView2 instead and ignores this. Process environment only (not `.env`). |
 | `OPENBOX_WEBKIT_HARDWARE_ACCELERATION` | WebKitGTK hardware acceleration policy in the Linux native window (`always` or `on-demand`; default is `on-demand`). Process environment only (not `.env`). |
 | `OPENBOX_SNAPSHOT_DEBOUNCE` | Python fallback only: debounce delay in seconds (float) for background library state snapshot writes (defaults to `0.0`). The Rust `openbox-server` constructs its store with a zero debounce, so this variable has no effect there. Process environment only (not `.env`). |
 | `OPENBOX_INSTALL_DIR` | Custom installation directory used by `install.sh` (defaults to `~/.local/bin`). On Windows the same variable, or `install.ps1 -InstallDir`, defaults to `%LOCALAPPDATA%\OpenBox`; the runtime lands in `<InstallDir>\share\openbox` and the previous tree is kept at `<InstallDir>\share\openbox.previous`. |
-| `OPENBOX_RELEASE_TAG` | Pins a specific GitHub release tag (e.g. `v3.0.0`) during `install.sh` execution. |
-| `OPENBOX_PYTHON` | Python fallback/plugin override: path to the interpreter used by `web_app.py` and `.py` v2 plugins (defaults to `python3`; on Windows the launchers locate `python.exe` or `py.exe` on `PATH` unless this is set). The Rust server does not use it. |
+| `OPENBOX_RELEASE_TAG` | Pins a specific GitHub release tag (e.g. `v3.2.0`) during `install.sh` execution. |
+| `OPENBOX_PYTHON` | Python fallback override: path to the interpreter the launchers use for `web_app.py` (defaults to `python3`; on Windows the launchers locate `python.exe` or `py.exe` on `PATH` unless this is set). The Rust server ignores it, and the Rust plugin host ignores it too: `.py` v2 plugins run under the first `python3`, then `python`, found on `PATH`. |
 | `OPENBOX_WEB_APP` | Python fallback only: path to `web_app.py` used when `OPENBOX_BACKEND=python` or no `openbox-server` binary is found. |
 | `OPENBOX_NATIVE_HOST` | Path override for the native host binary used by `openbox-native.sh` (defaults to `native_host` beside the app). On Windows it overrides the `native_host.exe` binary that `openbox-native.ps1` runs. |
 | `OPENBOX_SHARE` | Runtime directory override used by the Windows launchers (`openbox.ps1`, `openbox-native.ps1`) to point at the extracted runtime tree. |
@@ -129,7 +131,7 @@ The Settings dialog saves into `library.json` under `settings`. The save handler
 | `screensaver_seconds` | 90 | `0` (off) or between 30 and 3600; values 1-29 are rejected |
 | `controller_map` | `{}` | Actions limited to `play`, `back`, `favorite`, `random`, `page_left`, `page_right`, `pause`, `menu`; button numbers 0-31 |
 | `gamescope_preset` | `""` | Selected gamescope preset name (one of: `deck`, `deck_hd`, `1080p`, `1440p`, `4k`, `integer`, `stretch`, `borderless`, or a custom preset name). Empty string = no preset. (v1.7.2+) |
-| `mangohud_enabled` | `false` | Boolean; when true, `MANGOHUD=1` is set on game launch to enable the MangoHud performance overlay. (v1.7.2+) |
+| `mangohud_enabled` | `false` | Boolean; when true and `mangohud` is on `PATH`, `mangohud` is prepended to the launch command to enable the MangoHud performance overlay. No `MANGOHUD` environment variable is set. (v1.7.2+) |
 | `gamescope_custom_presets` | `[]` | Up to 16 user-defined gamescope presets (unique names, bounded integer args). A custom name shadows a stock preset; a per-game `gamescope_preset` override wins over the global choice. (v1.8.0+) |
 | `list_sort` | `"title"` | List-view sort column key (e.g. `title`, `rating`). (v1.8.0+) |
 | `list_sort_dir` | `""` | List-view sort direction. The known values are `""` (ascending) and `"reversed"`; the value is truncated to 10 characters but its membership is not validated. (v1.8.0+) |
@@ -166,8 +168,8 @@ The Settings dialog saves into `library.json` under `settings`. The save handler
 | `track_session_history` | `true` | Boolean, when false, sessions still track but history isn't recorded |
 | `backup_on_close` | `false` | Boolean, creates save backups when session ends |
 | `save_backup_limit` | 10 | 0 to 500, oldest archives trimmed after each backup |
-| `backup_auto_enabled` | `false` | Boolean; opt-in weekly automatic library backup. **3.0 note:** the Rust server's hourly tick currently unlocks time capsules and refreshes tray recents; it does not call `auto_backup_due`, so scheduled automatic backups do not fire under `openbox-server`. Use manual or CLI backups until the scheduler is wired. (v1.12.0+) |
-| `backup_auto_keep` | 4 | 1 to 52 automatic backup archives retained (v1.12.0+) |
+| `backup_auto_enabled` | `false` | Boolean; opt-in weekly automatic library backup (`library`, `settings`, `media`, `plugins`, `themes`). Since 3.1 the Rust server checks on its hourly maintenance tick (not at startup) and creates the backup when the last one is at least 7 days old. (v1.12.0+) |
+| `backup_auto_keep` | 4 | Stored and validated (1 to 52), but currently has no effect on scheduled backups: the scheduler always keeps the newest 4 automatic archives. Changing this setting does not change scheduled-backup retention. (v1.12.0+) |
 | `last_auto_backup` | `""` | Internal timestamp of the last automatic backup; missing or unparsable counts as due — do not edit (v1.12.0+) |
 | `quick_resume_enabled` | `true` | Boolean; enables Quick Resume state capture and restore on state-capable adapters (v1.11.0+) |
 | `session_recap_enabled` | `true` | Boolean; shows the session recap card after a session ends (v1.11.0+) |
@@ -180,13 +182,13 @@ The Settings dialog saves into `library.json` under `settings`. The save handler
 | `scrape_screenscraper_enabled` | `false` | ScreenScraper opt-in for the post-import scrape. Requires all four ScreenScraper values: user, password, developer ID, and developer password |
 | `scrape_igdb_enabled` | `false` | IGDB opt-in for the post-import scrape. Requires `IGDB_CLIENT_ID`/`IGDB_CLIENT_SECRET` |
 | `scrape_steamgrid_enabled` | `false` | SteamGridDB opt-in for the post-import scrape. Requires `STEAMGRIDDB_API_KEY` |
-| `steamgrid_key_configured` | `(derived)` | Read-only projection in `public_settings` (`crates/openbox-http/src/handlers/projection.rs`): true when a SteamGridDB API key is configured; not writable via Settings |
+| `steamgrid_key_configured` | `(derived)` | Derived in the `public_settings` projection (`crates/openbox-http/src/handlers/projection.rs`); any stored value is ignored. It is true only when `<data>/steamgrid.json` holds a non-empty `api_key` or `STEAMGRIDDB_API_KEY` is set in the process environment. A key supplied only through `.env`, the `OPENBOX_STEAMGRIDDB_API_KEY` alias, or `integration_tokens` is not counted here, even if the provider itself can use it. |
 | `obs_replay_enabled` | `false` | Boolean; enables Record That clip capture via the OBS replay buffer (v1.11.0+) |
 | `obs_websocket_url` | `""` | OBS WebSocket endpoint for replay-buffer capture (v1.11.0+) |
 | `obs_websocket_timeout` | 5.0 | 0.1 to 30 seconds for OBS WebSocket calls (v1.11.0+) |
 | `obs_websocket_password` | `""` | OBS WebSocket password; empty leaves the stored value unchanged (v1.11.0+) |
 | `museum_kiosk_enabled` | `false` | Boolean; Museum/kiosk mode with reduced interaction (v1.11.0+) |
-| `health_rescan` | `"weekly"` | Library health rescan cadence: `daily`, `weekly`, `on_startup`, or `off`. `on_startup` runs once at boot when no game session is active; `off` disables the scheduled tick. **3.0 note:** the Rust server does not currently call `rescan_due`, so only the manual scan runs under `openbox-server`. (v1.14.0+) |
+| `health_rescan` | `"weekly"` | Library health rescan cadence: `daily`, `weekly`, `on_startup`, or `off`. Since 3.1 the Rust scheduler runs it: `on_startup` scans once at boot, `daily`/`weekly` are checked on the hourly maintenance tick, and either way the scan is skipped while a game session is active. `off` disables scheduled scans; the manual scan still works. (v1.14.0+) |
 | `museum_kiosk_pin_hash` | `""` | Salted PIN hash for the kiosk convenience boundary — not API authentication (v1.11.0+) |
 | `mood_match_enabled` | `false` | Boolean; enables adaptive cover theming (Mood Match) from the selected artwork. (v1.9.0+) |
 | `mood_match_bigbox` | `false` | Boolean; extends Mood Match to the Big Box background and cover ring. Only effective while `mood_match_enabled` is true. (v1.9.0+) |
@@ -210,7 +212,7 @@ The Settings dialog saves into `library.json` under `settings`. The save handler
 | `tray_enabled` | `false` | Boolean, shows system tray icon |
 | `minimize_to_tray` | `false` | Boolean, minimizes to tray instead of closing |
 | `show_playlist_actions` | `true` | Boolean, show add/remove playlist buttons |
-| `gameyfin_url` | "" | Prepends `http://` when no scheme is given. Not checked for reachability at save time. |
+| `gameyfin_url` | "" | Prepends `https://` when no scheme is given. Plain `http://` to a non-loopback host is rejected unless `OPENBOX_ALLOW_HTTP_GAMEYFIN=1` is set. Not checked for reachability at save time. |
 | `gameyfin_username` | "" | Stored as plain text alongside url and password |
 | `gameyfin_password` | "" | Empty value leaves the stored password unchanged. Stored in `library.json`, which is written with mode `0o600`. `GET /api/v2/settings` returns only `gameyfin_password_set`. |
 | `gameyfin_install_dir` | "" | Absolute directory, created if missing (parent folders included). Gameyfin refuses install paths that contain symlinks. Empty by default. |
@@ -237,7 +239,7 @@ The Settings dialog saves into `library.json` under `settings`. The save handler
 | `last_cloud_sync` | `""` | Internal, auto-managed timestamp; do not edit |
 | `last_update_check` | `""` | Internal, auto-managed timestamp; do not edit |
 | `gameyfin_password_set` | `false` | Read-only in `GET /api/v2/settings`; true when a Gameyfin password is stored |
-| `gamescope_guest` | `false` | Read-only; derived from the Gamescope environment and `--game-mode` |
+| `gamescope_guest` | `false` | Derived in the settings projection from the Gamescope environment only (`GAMESCOPE_WAYLAND_DISPLAY`, `STEAM_GAMESCOPE_RESTRICTED`, or a gamescope desktop session name); any stored value is ignored. The projection does not see `--game-mode`, so a server forced with that flag still reports `false` here when the environment shows no gamescope session. |
 
 ### Display, input, and integration settings
 
@@ -287,9 +289,9 @@ The Settings dialog also persists the following keys. Every key in this table ex
 | `save_vault_enabled` | `true` | Boolean; enables Save Vault. `session_close` and `auto` snapshots require it; a manual snapshot still works when the vault is enabled. (3.0) |
 | `save_vault_keep` | 5 | 1 to 50 snapshots kept per game; older snapshots are pruned. `pre-restore` safety snapshots are exempt. (3.0) |
 | `save_vault_on_close` | `false` | Boolean; takes a `session_close` Save Vault snapshot when a game session ends. (3.0) |
-| `save_vault_auto_days` | 0 | 0 to 365 days between automatic `auto` snapshots; `0` disables the schedule. **3.0 note:** the Rust server does not currently call `auto_vault_due`; use manual or on-close snapshots until the scheduler is wired. (3.0) |
+| `save_vault_auto_days` | 0 | 0 to 365 days between automatic `auto` snapshots; `0` disables the schedule. Since 3.1 the Rust server checks on its hourly maintenance tick (not at startup) and snapshots when due, provided Save Vault and save management are enabled. (3.0) |
 | `deals_enabled` | `false` | Boolean; opt-in Deal Radar. All requests and redirects are restricted to `https://store.steampowered.com`. (3.0) |
-| `deals_poll_hours` | 168 | 24 to 720 hours between Deal Radar polls. **3.0 note:** the Rust server does not currently call `deals_due`; use `POST /api/v2/deals/refresh` for an immediate poll. (3.0) |
+| `deals_poll_hours` | 168 | 24 to 720 hours between Deal Radar polls. Since 3.1 the Rust server checks at startup and on its hourly maintenance tick and polls when due (Deal Radar enabled, with at least one non-manual Steam watchlist entry). `POST /api/v2/deals/refresh` forces an immediate poll. (3.0) |
 | `deals_min_drop_pct` | 10 | 1 to 90 percent minimum drop for a Deal Radar alert. (3.0) |
 | `deals_store_cc` | `"us"` | Two-letter Steam store country code used for price queries; empty or invalid values fall back to `us`. (3.0) |
 | `spinner_sensitivity` | 6 | 1 to 20; spinner input sensitivity in Big Box. |

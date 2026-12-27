@@ -3,7 +3,7 @@ title: macOS
 description: Install and run OpenBoxGL on macOS 11 or newer with the signed universal app bundle, the install script, and the WKWebView window.
 ---
 
-OpenBoxGL runs natively on macOS 11 or newer, on Apple Silicon and Intel, since 1.19.0. The release is one signed universal app bundle, `OpenBox-macos.zip` (17.4 MiB), which ships the Rust `openbox-server` and renders the UI in a WKWebView window with no bundled Python. The library format, the web UI, the HTTP API, the plugins, and the emulator definitions are the same as on Linux and Windows, so a library directory moves between platforms unchanged.
+OpenBoxGL runs natively on macOS 11 or newer, on Apple Silicon and Intel, since 1.19.0. The current 3.2.0 release is one signed universal app bundle, `OpenBox-macos.zip` (18.3 MiB), which ships the Rust `openbox-server` and renders the UI in a WKWebView window with no bundled Python. The library format, the web UI, the HTTP API, the plugins, and the emulator definitions are the same as on Linux and Windows, so a library directory moves between platforms unchanged.
 
 The macOS build hides Linux-only controls instead of failing when you click them. The list is in [What is not on macOS](#what-is-not-on-macos).
 
@@ -16,13 +16,14 @@ The macOS build hides Linux-only controls instead of failing when you click them
 | `curl`, `shasum`, `ditto` | `install-macos.sh` only | Ship with macOS. |
 | WKWebView | The native window | Ships with macOS. |
 | Rust 1.92 or newer | Source builds | The app bundle ships the Rust server, so the installed app needs nothing. Python 3.11+ is only for the `OPENBOX_BACKEND=python` fallback and `.py` plugins. |
+| Xcode Command Line Tools | Building the native host or the app bundle from source | Install with `xcode-select --install`. Provides `clang`, the macOS SDK, `codesign`, and `lipo`, which `scripts/build_native_host_macos.sh` and `scripts/build_macos_app.sh` require. Not needed for the released bundle. |
 
 ## Install the app bundle
 
 Download `install-macos.sh` from the release, read it, and run it with the tag pinned. The script checks the release public key against the trust anchor pinned inside the script, verifies the bundle's SHA-256 checksum and Ed25519 signature, then installs `OpenBox.app`:
 
 ```bash
-VERSION=3.0.0
+VERSION=3.2.0
 curl --proto '=https' --tlsv1.2 --fail --location \
   --output install-macos.sh \
   "https://github.com/vindeckyy/OpenBoxGL/releases/download/v${VERSION}/install-macos.sh"
@@ -39,7 +40,7 @@ What the installer does:
 
 ### First launch: allow the app
 
-The bundle is ad-hoc signed, not notarized. The first time you open it, macOS asks you to allow it. Open **System Settings > Privacy & Security** and choose **Open Anyway**. Every new build asks again, because each build has a new ad-hoc signature. The release signature is what the installer and the in-app updater verify; the ad-hoc signature only shows that the bundle was not changed after it was built.
+The bundle is ad-hoc signed, not notarized. The first time you open it, macOS asks you to allow it. Open **System Settings > Privacy & Security** and choose **Open Anyway**. Every new build asks again, because each build has a new ad-hoc signature. The release signature is what `install-macos.sh` verifies before installing; the ad-hoc signature only shows that the bundle was not changed after it was built.
 
 ## Launching OpenBox
 
@@ -62,7 +63,7 @@ With **Enable desktop tray integration** on (Settings → Advanced), the tray me
 
 ## Updating
 
-The 3.0 in-app update **check** works on macOS, but the verified **install** step is implemented for the AppImage only; on macOS it returns "Automatic updates require the OpenBox.app bundle." Update by downloading the new `OpenBox-macos.zip` and `install-macos.sh` and running the installer with `--replace`. The installer verifies the bundle and replaces `OpenBox.app` in `~/Applications`. Your library is never part of the swap. See [Updating](/updating/) for the update flow on every platform.
+The in-app update **check** works on macOS, but there is no working in-app **install** step: the shipped Rust server returns "Automatic updates require the OpenBox.app bundle." on macOS unconditionally, even when the bundle is present. Upgrading means re-running the installer: download the new release's `install-macos.sh` and run `OPENBOX_RELEASE_TAG="v3.2.0" bash install-macos.sh --replace`. The installer fetches `OpenBox-macos.zip` itself, verifies the bundle, deletes the old `OpenBox.app`, and installs the new one in `~/Applications`. It keeps no previous copy, so rolling back means re-running the older release's installer the same way. Your library is never part of the swap. See [Updating](/updating/) for the update flow on every platform.
 
 ## Where your data lives
 
@@ -71,7 +72,6 @@ The 3.0 in-app update **check** works on macOS, but the verified **install** ste
 | Library, settings, media, backups, themes, logs | `~/Library/Application Support/openbox-game-launcher` |
 | Per-launch server token and port | The same folder (`server.token`, `server.port`) |
 | Installed app | `~/Applications/OpenBox.app` |
-| Previous app kept by the updater | `~/Applications/OpenBox.app.previous` |
 | Launcher link | `~/.local/bin/openbox` |
 
 Set `OPENBOX_DATA_DIR` before launch to move the library. It is read at startup, before any `.env` file, so it must be in the process environment.
@@ -137,7 +137,7 @@ cargo build --release --locked -p openbox-cli
 
 The Python fallback (`OPENBOX_BACKEND=python python3 web_app.py`) needs Python 3.11 or newer; `brew install python@3.12` is the usual fix.
 
-To build the native window from source, run `scripts/build_native_host_macos.sh`. To build the whole universal bundle, run `scripts/build_macos_app.sh`. The bundle build compiles `openbox-server` for `aarch64-apple-darwin` and `x86_64-apple-darwin`, combines them with `lipo`, signs the bundle ad-hoc (or with a Developer ID when the secrets are present), runs the macOS smoke test, and refuses to package a bundle whose signature does not verify.
+To build the native window from source, run `scripts/build_native_host_macos.sh`. To build the whole universal bundle, run `scripts/build_macos_app.sh`. Both need the Xcode Command Line Tools (`xcode-select --install`) for `clang`, the macOS SDK, `codesign`, and `lipo`. The bundle build compiles `openbox-server` for `aarch64-apple-darwin` and `x86_64-apple-darwin`, combines them with `lipo`, signs the bundle ad-hoc (or with a Developer ID when the secrets are present), runs the macOS smoke test, and refuses to package a bundle whose signature does not verify.
 
 ## Troubleshooting
 
@@ -146,8 +146,8 @@ To build the native window from source, run `scripts/build_native_host_macos.sh`
 | macOS will not open OpenBox | The bundle is not notarized. Use **System Settings > Privacy & Security > Open Anyway**. |
 | The installer stops with "python3 3.11 or newer is required to verify the release" | Install a current Python (`brew install python@3.12`), put it first on `PATH`, and run the installer again. |
 | The installer says `OpenBox.app already exists` | Run it again with `--replace`. |
-| The updater says "Close running games before installing an update." | Quit the running games, then check for updates again. |
-| The updater says the folder is not writable | Move `OpenBox.app` to a folder you own, such as `~/Applications`. |
+| The in-app update install says "Automatic updates require the OpenBox.app bundle." | Expected on macOS, even with the bundle installed. Upgrade with `install-macos.sh --replace` as described in [Updating](#updating). |
+| The installer cannot replace `OpenBox.app` | Quit OpenBox and make sure the destination (`~/Applications`, or `OPENBOX_INSTALL_DIR`) is a folder you own and can write to, then run the installer with `--replace` again. |
 | An emulator shows as not installed | Its definition has no verified macOS build. See the list above. |
 | A Homebrew tool is not found | Start OpenBox from the app or the `openbox` command. OpenBox adds the Homebrew and MacPorts folders to its `PATH`. |
 | `native_host failed` in a source checkout | Build the host with `scripts/build_native_host_macos.sh`, or use the app bundle. OpenBox falls back to a browser window. |

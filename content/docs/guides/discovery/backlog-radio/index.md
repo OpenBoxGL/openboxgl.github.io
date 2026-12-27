@@ -54,7 +54,7 @@ The response includes the parsed rules/clauses/chips, leftovers/hint, `match_cou
 
 ## Command palette
 
-Press **Ctrl-K** on Windows/Linux or **Cmd-K** on macOS. The palette searches games and exposes actions, settings, and What's New discovery. Its `?` view repeats the current shortcut table, so it is the quickest way to check controls without leaving the app. The palette is local UI over the existing API; it does not create a second search service. Since 1.12 it also ranks recently chosen games and actions first, from local usage counts — no telemetry.
+Press **Ctrl-K** on Windows/Linux or **Cmd-K** on macOS. The palette searches games and exposes actions, settings, and What's New discovery, including **Show Continue**, **Import from LaunchBox**, and **Import from ES-DE** (type `>` to list palette actions). Its `?` view repeats the current shortcut table, so it is the quickest way to check controls without leaving the app. The palette is local UI over the existing API; it does not create a second search service. Since 1.12 it also ranks recently chosen games and actions first, from local usage counts, no telemetry.
 
 ## Save a query as a collection (v1.12.0)
 

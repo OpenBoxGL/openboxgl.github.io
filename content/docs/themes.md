@@ -24,7 +24,7 @@ The dialog is a swatch gallery rather than a bare list: each card, including Def
 
 **Import CSS theme** takes an absolute path to a `.css` file and copies it into the themes folder. **Open themes folder** opens the folder (after ensuring stock themes are present). Imported themes are plain CSS: they override the base stylesheet, so they can restyle the library, detail pane, dialogs, and Big Box.
 
-Stock themes carry a `/* OpenBox Stock Theme:` marker. On startup, missing stock themes are re-installed, but user edits to a stock file are preserved, and user-imported files without the marker are never touched.
+Stock themes carry a versioned marker, for example `/* OpenBox Stock Theme v5: Midnight Circuit */`. On startup, missing stock themes are re-installed. Edits to an installed stock file survive only while its marker version is at least the bundled version: when an update ships a higher marker version, the stock file is overwritten and edits to it are lost, so keep personal changes in your own imported theme instead. User-imported files without the marker are never touched.
 
 ## Theme music and sounds (v1.18.0)
 
@@ -52,7 +52,7 @@ A theme is a plain `.css` file that overrides the design tokens. The smallest us
 }
 ```
 
-Drop the file somewhere on disk and use **Import CSS theme** with its absolute path. Stock themes carry a `/* OpenBox Stock Theme:` marker so the app knows they are managed; leave that marker out of personal themes unless you are replacing a managed stock file. To target one platform only, apply the theme from the Themes dialog with that platform selected.
+Drop the file somewhere on disk and use **Import CSS theme** with its absolute path. Stock themes carry a versioned `/* OpenBox Stock Theme v<N>:` marker so the app knows they are managed and can overwrite them when a newer marker version ships; leave that marker out of personal themes unless you are replacing a managed stock file. To target one platform only, apply the theme from the Themes dialog with that platform selected.
 
 </Callout>
 

@@ -4,7 +4,7 @@ description: The 2.0 contract surface — /api/v2 becomes the public API, /api/v
 ---
 
 <Callout type="note" title="Historical page — 2.0 shipped on 2026-10-31">
-This page records the 2.0 contract. The current release is 3.0.0. The `/api/v1` bridge described here was removed in 2.1, and 3.0 moved the server to Rust. See [API 2.1 changes](/reference/api/two-one/) and [API 3.0 changes](/reference/api/three-zero/).
+This page records the 2.0 contract. The current release is 3.2.0. The `/api/v1` bridge described here was removed in 2.1, and 3.0 moved the server to Rust. See [API 2.1 changes](/reference/api/two-one/) and [API 3.0 changes](/reference/api/three-zero/).
 </Callout>
 
 OpenBox 2.0 promoted `/api/v2` from an additive surface to **the** public API, retired `/api/v1` behind an opt-in bridge, gave the native windows their own `/api/host` channel, and answered every error as an RFC 9457 problem document. It added **10 routes and 3 settings** (`library_root`, `path_mode`, `media_manifest_enabled`). Every route still requires the per-launch token described in the [API overview](/reference/api/overview/).

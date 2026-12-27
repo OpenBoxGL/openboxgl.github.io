@@ -62,12 +62,12 @@ Entries let a restore preview tell an unchanged file from one that would be over
 
 ## What gets backed up
 
-`backup_saves` uses the game's `save_paths` (configured paths, resolved with `expanduser().resolve()`), but only roots that currently exist. Prerequisites and errors:
+`backup_saves` uses the game's `save_paths` (configured paths, `~`-expanded and resolved), but only roots that currently exist. Prerequisites and errors:
 
-- No configured path currently exists: `FileNotFoundError` `"No configured save paths currently exist."` — except for the automatic `before-restore` safety backup, which is skipped instead of aborting the restore.
-- Any backup source path is a symlink: `ValueError` `"Save backup paths may not be symlinks."`
-- Any file inside a directory root is a symlink: `ValueError` `"Save backup source contains a symlink: <path>"`
-- Files are opened with `O_NOFOLLOW`, and anything that is not a regular file raises `"Save backup source is not a regular file: <path>"`.
+- No configured path currently exists: `"No configured save paths currently exist."`, except for the automatic `before-restore` safety backup, which is skipped instead of aborting the restore.
+- Any backup source path is a symlink: `"Save backup paths may not be symlinks."`
+- Any file inside a directory root is a symlink: `"Save backup source contains a symlink: <path>"`
+- Files are opened with `O_NOFOLLOW` on Unix. A symlinked file raises `"Save path may not be a symlink: <path>"`, and anything that is not a regular file raises `"Save path is not a regular file: <path>"`.
 
 Saves are also backed up automatically when **Back up saves when a game session ends** is enabled and the game has `save_paths`: each session close creates an `on-close` archive, then applies retention. Saving requires save management to be enabled (`save_management_enabled`, default on); when it is off, save routes return `{"enabled": false}` for reads and `"Save management is disabled."` for writes.
 

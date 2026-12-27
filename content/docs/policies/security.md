@@ -23,36 +23,40 @@ If you run 1.15.x or older, these are the security defects 1.16.0 closes. **None
 
 | Version | Support |
 | --- | --- |
-| 3.0.x | Yes (current) |
-| 1.19.x | Yes (latest published release) |
-| 1.18.x | No |
-| 1.17.x | No — upgrade required |
-| 1.16.x | No — upgrade required |
-| 1.15.x | No — upgrade required (see above) |
-| 1.14.x | No — upgrade required |
-| 1.13.x | No — upgrade required |
-| 1.12.x | No — upgrade required |
-| 1.11.x | No — upgrade required |
-| 1.10.x | No — upgrade required |
-| 1.9.x | No — upgrade required |
-| 1.8.x | No — upgrade required |
-| 1.7.x | No — upgrade required |
-| 1.6.x | No — upgrade required |
-| 1.5.x | No — upgrade required |
-| 1.4.x | No — upgrade required |
-| 1.3.x | No — upgrade required |
-| 1.2.x | No — upgrade required |
-| 1.1.x | No — upgrade required |
-| 1.0.x | No — upgrade required |
-| 0.9.x | No — upgrade required |
-| 0.8.x | No — upgrade required |
+| 3.2.x | Yes (current) |
+| 3.1.x | No, upgrade required |
+| 3.0.x | No, upgrade required |
+| 2.1.x | No, upgrade required |
+| 2.0.x | No, upgrade required |
+| 1.19.x | No, upgrade required |
+| 1.18.x | No, upgrade required |
+| 1.17.x | No, upgrade required |
+| 1.16.x | No, upgrade required (see above) |
+| 1.15.x | No, upgrade required (see above) |
+| 1.14.x | No, upgrade required |
+| 1.13.x | No, upgrade required |
+| 1.12.x | No, upgrade required |
+| 1.11.x | No, upgrade required |
+| 1.10.x | No, upgrade required |
+| 1.9.x | No, upgrade required |
+| 1.8.x | No, upgrade required |
+| 1.7.x | No, upgrade required |
+| 1.6.x | No, upgrade required |
+| 1.5.x | No, upgrade required |
+| 1.4.x | No, upgrade required |
+| 1.3.x | No, upgrade required |
+| 1.2.x | No, upgrade required |
+| 1.1.x | No, upgrade required |
+| 1.0.x | No, upgrade required |
+| 0.9.x | No, upgrade required |
+| 0.8.x | No, upgrade required |
 | 0.7.x | Best effort |
 | 0.6.x | Best effort |
 | 0.5.x | Best effort |
 | 0.4.x | Best effort |
 | < 0.4.0 | No |
 
-Only the latest release on the `master` branch is maintained, and the 3.0.x line is the current maintained release. The older rows document the historical support policy and do not promise backports; upgrade to 3.0.x to receive fixes.
+Security fixes are provided for the latest release on the `master` branch. Fixes land on `master` going forward; older lines are not backported, so upgrade to the latest release to receive them. The 3.2.x line is the current supported line; the older rows document the historical support policy and should not be read as promises of backported fixes.
 
 ## Protecting local data
 

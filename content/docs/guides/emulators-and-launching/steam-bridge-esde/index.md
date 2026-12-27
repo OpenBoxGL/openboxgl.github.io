@@ -29,7 +29,7 @@ Bridge entries use the installed `openbox` launcher. `openbox --play <id>` accep
 
 ## ES-DE gamelist import
 
-Open **Tools → Artwork & details** (the LaunchBox Games Database dialog) and use the **ES-DE import** section: choose the `gamelist.xml`, press **Preview ES-DE import**, review the report, then **Apply preview**. You can also call the v2 routes directly: the request takes an absolute `xml_path` (the `gamelist` key is accepted as an alias) and optional `options` such as path mappings and overwrite choices.
+Use **Add games > Import from ES-DE** (in the **Import from another launcher** group; also in the `Ctrl/Cmd+K` command palette), which opens the LaunchBox Games Database dialog on the search tab scrolled to the **ES-DE import** section. The older path still works: **Tools > Artwork & details**, then select the **Search database** tab if the dialog opens on Match review, and scroll to the same section. Choose the `gamelist.xml`, press **Preview ES-DE import**, review the report (50 rows at a time, with action filters; filtering the preview never narrows what Apply imports), then **Apply preview**. You can also call the v2 routes directly: the request takes an absolute `xml_path` (the `gamelist` key is accepted as an alias) and optional `options` such as path mappings and overwrite choices.
 
 Always preview first:
 
@@ -43,6 +43,6 @@ curl -s -X POST \
 
 The preview parses the `gameList` XML, normalizes identity and metadata, maps supported media fields, reports counts/operations, and returns source digests plus a preview token. Review the additions and merges, then send the plan and token to `POST /api/v2/import/esde/apply`. The source XML, the OpenBox base state, and the reviewed plan are all checked again; a changed file or library produces `ESDE_STALE_PLAN` before mutation.
 
-The parser is intentionally bounded and rejects a missing file, malformed XML, an unexpected root, or an oversized source. It preserves local path identity and does not silently install an emulator or rewrite launch commands. Configure the emulator profile separately; Vita3K and Xenia are in the current emulator catalog, and both currently declare no Quick Resume state capability.
+The parser is intentionally bounded and rejects a missing file, malformed XML, an unexpected root, or an oversized source. It preserves local path identity and does not silently install an emulator or rewrite launch commands. Configure the emulator profile separately; Vita3K and Xenia are in the current emulator catalog, and both currently declare no Quick Resume state capability. Verified Quick Resume capture is RetroArch and MAME only; see [Quick Resume and Moments](/guides/sessions-saves-and-backups/quick-resume-moments/).
 
 See [Library importing](/guides/library/importing/), [API 1.11 additions](/reference/api/one-eleven/), and [Emulators and launching](/guides/emulators-and-launching/) for import precedence and launch validation.

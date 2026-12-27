@@ -65,7 +65,7 @@ All colors are dark by default. Neutral surfaces carry most of the screen; the o
 
 ## Typography
 
-The base stack is `system-ui, sans-serif` (no bundled webfont in the base stylesheet). Font sizes come from `--font-*` variables.
+The base stacks are the `--font-body-family` and `--font-heading-family` tokens, both `system-ui,sans-serif` in the base stylesheet (no bundled webfont; the `body` rule's shorthand names `ui-sans-serif,system-ui,sans-serif` before the token overrides it). Font sizes come from `--font-*` variables.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ Four `--radius-*` base tokens exist, alongside `*-radius` component tokens (e.g.
 | `--radius-panel` | `12px` | Big Box panels, large panels |
 | `--radius-pill-large` | `28px` | Big Box play/pill buttons |
 
-Hardcoded values in the base: inputs use `4px` (some `3px`), cards and detail panels use `6px` to `8px`, dialogs use `8px`, the Play button uses `18px` (pill).
+Hardcoded values in the base: inputs use `3px`, the Play button uses `18px` (pill), and the detail card uses `8px`. The Primary button uses `var(--radius-cover)` (`5px`).
 
 ## Layout
 
@@ -159,11 +159,10 @@ Depth comes from tonal layering first, tokens second. The real token values in t
 
 | Variant | Background | Text color | Radius | Padding |
 | --- | --- | --- | --- | --- |
-| Launch (Play) | `var(--action)` → `#F58A2E` | `var(--action-ink)` → `#1A120A` | Pill (`18px`) | `10px` |
-| Primary | `var(--action)` → `#F58A2E` | `var(--action-ink)` | `4px` | `9px 16px` |
-| Secondary | `var(--surface-field)` → `#26221D` | `var(--text)` | `4px` | (rule-specific) |
+| Launch (Play) | `linear-gradient(180deg,var(--action),var(--brand))` | `var(--action-ink)` → `#1A120A` | `18px` | `var(--space-sm)` (`12px`) |
+| Primary | `linear-gradient(180deg,var(--action),var(--brand))` | `var(--action-ink)` | `var(--radius-cover)` (`5px`) | `var(--space-xs) var(--space-md)` (`8px 16px`) |
 
-Hover shifts secondary toward a lighter raised surface. Focused controls gain a `2px` focus border (`var(--focus)`) plus a one-pixel ring.
+There is no single Secondary button class in the base stylesheet; secondary actions are rule-specific. Keyboard focus (`:focus-visible` on buttons and fields) gains a `2px solid var(--focus)` outline offset by `2px`.
 
 ### Chips and badges
 
@@ -173,13 +172,13 @@ Rating, status, and ESRB chips use muted text on card surfaces. Achievement sign
 
 | Element | Radius | Padding | Background |
 | --- | --- | --- | --- |
-| Cover card | `var(--radius-cover)` (`5px`) | `12px` | Gradient (`#3A2A1C` → `#171410`) or raised surface |
-| Detail card | `6px` to `8px` | `12px` | `var(--surface-card)` |
-| Big Box panel | `var(--radius-panel)` (`12px`) | `24px` to `26px` | `var(--bigbox-bg)` / `var(--panel)` |
+| Cover (`.cover`) | `var(--radius-cover)` (`5px`) | none (the `.card` wrapper uses `4px` with a `-4px` margin) | `linear-gradient(145deg,var(--cover-title-start),var(--cover-gradient-end))` |
+| Detail card | `8px` | `var(--space-md)` (`16px`) | `var(--surface-card)` |
+| Big Box panel | `var(--radius-panel)` (`12px`) | `var(--space-lg)` (`24px`) | `var(--panel)` |
 
 ### Inputs / Fields
 
-Fields use `--surface-field` background, `--border-control` border, `4px` radius, and `7px 8px` padding. On focus, the border shifts to `--focus` (`#5FD3C4`) and gains a one-pixel ring. Disabled actions reduce opacity and show `not-allowed` cursor. No separate error palette exists in the base system; errors reuse the standard flow with a textual message rather than a colored field.
+Fields use `--surface-field` background, a `1px solid var(--border-input)` border (`--border-input` aliases `--muted`), `3px` radius, `var(--space-xs) var(--space-sm)` (`8px 12px`) padding, and `var(--ink-strong)` text. On focus, the border shifts to `--focus` (`#5FD3C4`) and gains a `box-shadow: 0 0 0 var(--radius-hairline) var(--focus)` ring (`2px`); keyboard focus also gets the `2px` `:focus-visible` outline above. Disabled actions reduce opacity and show `not-allowed` cursor. No separate error palette exists in the base system; errors reuse the standard flow with a textual message rather than a colored field.
 
 ### Navigation
 
@@ -196,7 +195,7 @@ Big Box reuses the palette and typography tokens, then scales them:
 
 ## Light theme note
 
-Harbor Light is the only bundled light theme. It overrides `--bg`, `--panel`, `--line`, `--text`, `--muted`, `--cyan`, `--accent`, and `--danger` with paper tones. Note `--accent` *is* part of the base contract: it defaults to `var(--active)` and is consumed for focus rings, skeleton shimmer, and `--mood-secondary`. If you author a light theme, ensure `--focus`, `--active`, `--action`, and `--action-ink` remain legible against your light surfaces and that text contrast stays at least 4.5:1.
+Harbor Light is the only bundled light theme. Like the other stock themes it redeclares nearly the whole `:root` token set (299 custom properties in `themes/Harbor Light.css`), not a short override list: `--bg`, `--panel`, `--line`, `--text`, `--muted`, `--cyan`, `--accent`, `--focus`, `--active`, `--action`, `--action-ink`, and `--danger` all move to paper tones (for example `--bg: #eef2f6`, `--accent`/`--focus`/`--active`/`--action: #08678A`), along with the surface, border, and component tokens. Note `--accent` *is* part of the base contract: it defaults to `var(--active)` and is consumed for focus rings, skeleton shimmer, and `--mood-secondary`. If you author a light theme, ensure `--focus`, `--active`, `--action`, and `--action-ink` remain legible against your light surfaces and that text contrast stays at least 4.5:1.
 
 ## Token contract
 

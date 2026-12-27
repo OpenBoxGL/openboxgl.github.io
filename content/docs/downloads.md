@@ -1,11 +1,11 @@
 ---
 title: Downloads
-description: Every way to install OpenBoxGL 3.0, with verification steps per method.
+description: Every way to install OpenBoxGL 3.2, with verification steps per method.
 ---
 
 # Downloads
 
-One table for every install method. Pick the row that matches your system, then follow its verify step. All methods install the same OpenBox application, currently **v3.0.0** (2026-11-19).
+One table for every install method. Pick the row that matches your system, then follow its verify step. All methods install the same OpenBox application, currently **v3.2.0** (2026-12-26).
 
 | Method | Best for | Updates | Verify |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ One table for every install method. Pick the row that matches your system, then 
 | Windows portable with installer | Windows 10 and 11, x86_64 or ARM64 | Re-run `install.ps1` from the new release | `install.ps1` Ed25519 plus SHA-256 checksum |
 | macOS app bundle | macOS 11 or newer, Apple Silicon or Intel | Re-run `install-macos.sh --replace` from the new release | `install-macos.sh` verifies the release key, SHA-256, and Ed25519 signature |
 
-Every 3.0 release publishes these artifacts:
+The 3.2.0 release publishes these artifacts:
 
 | Asset | Architecture | Type |
 | --- | --- | --- |
@@ -26,41 +26,41 @@ Every 3.0 release publishes these artifacts:
 | `install-macos.sh` | any | macOS release installer (bash), run with the tag pinned |
 | `verify_release.py` | any | Release signature verifier that `install-macos.sh` runs |
 | `openbox-release.pub` | any | Ed25519 release public key |
-| `OpenBox-x86_64.AppImage` | x86_64 | AppImage (9.7 MiB), signed |
+| `OpenBox-x86_64.AppImage` | x86_64 | AppImage (10.2 MiB), signed |
 | `OpenBox-x86_64.AppImage.sha256` | x86_64 | SHA-256 checksum sidecar |
 | `OpenBox-x86_64.AppImage.sig` | x86_64 | Ed25519 signature sidecar |
 | `OpenBox-x86_64.AppImage.zsync` | x86_64 | zsync delta-update metadata |
-| `OpenBox-aarch64.AppImage` | ARM64 | AppImage (9.0 MiB), signed |
+| `OpenBox-aarch64.AppImage` | ARM64 | AppImage (9.4 MiB), signed |
 | `OpenBox-aarch64.AppImage.sha256` | ARM64 | SHA-256 checksum sidecar |
 | `OpenBox-aarch64.AppImage.sig` | ARM64 | Ed25519 signature sidecar |
 | `OpenBox-aarch64.AppImage.zsync` | ARM64 | zsync delta-update metadata |
-| `OpenBox-x86_64.flatpak` | x86_64 | Flatpak bundle (7.1 MiB) |
-| `OpenBox-x86_64-windows.zip` | x86_64 | Windows portable (14.6 MiB), signed |
+| `OpenBox-x86_64.flatpak` | x86_64 | Flatpak bundle (7.4 MiB) |
+| `OpenBox-x86_64-windows.zip` | x86_64 | Windows portable (17.5 MiB), signed |
 | `OpenBox-x86_64-windows.zip.sha256` | x86_64 | SHA-256 checksum sidecar |
 | `OpenBox-x86_64-windows.zip.sig` | x86_64 | Ed25519 signature sidecar |
 | `OpenBox-x86_64-windows-native-host.exe` | x86_64 | WebView2 window host, signed |
 | `OpenBox-x86_64-windows-native-host.exe.sha256` | x86_64 | SHA-256 checksum sidecar |
 | `OpenBox-x86_64-windows-native-host.exe.sig` | x86_64 | Ed25519 signature sidecar |
-| `OpenBox-arm64-windows.zip` | ARM64 | Windows portable (13.8 MiB), signed |
+| `OpenBox-arm64-windows.zip` | ARM64 | Windows portable (16.6 MiB), signed |
 | `OpenBox-arm64-windows.zip.sha256` | ARM64 | SHA-256 checksum sidecar |
 | `OpenBox-arm64-windows.zip.sig` | ARM64 | Ed25519 signature sidecar |
 | `OpenBox-arm64-windows-native-host.exe` | ARM64 | WebView2 window host, signed |
 | `OpenBox-arm64-windows-native-host.exe.sha256` | ARM64 | SHA-256 checksum sidecar |
 | `OpenBox-arm64-windows-native-host.exe.sig` | ARM64 | Ed25519 signature sidecar |
-| `OpenBox-macos.zip` | Universal (arm64 and x86_64) | macOS app bundle (17.4 MiB), ad-hoc signed, with a signed release |
+| `OpenBox-macos.zip` | Universal (arm64 and x86_64) | macOS app bundle (18.3 MiB), ad-hoc signed, with a signed release |
 | `OpenBox-macos.zip.sha256` | Universal | SHA-256 checksum sidecar |
 | `OpenBox-macos.zip.sig` | Universal | Ed25519 signature sidecar |
-| `OpenBox-3.0.0-sbom.json` | x86_64 | SBOM (CycloneDX 1.4) |
-| `OpenBox-3.0.0-aarch64-sbom.json` | ARM64 | SBOM (CycloneDX 1.4) |
-| `OpenBox-3.0.0-macos-sbom.json` | Universal | SBOM (CycloneDX 1.4) |
-| `OpenBox-3.0.0-arm64-windows-sbom.json` | ARM64 | SBOM (CycloneDX 1.4) |
+| `OpenBox-3.2.0-sbom.json` | x86_64 | SBOM (CycloneDX 1.4) |
+| `OpenBox-3.2.0-aarch64-sbom.json` | ARM64 | SBOM (CycloneDX 1.4) |
+| `OpenBox-3.2.0-macos-sbom.json` | Universal | SBOM (CycloneDX 1.4) |
+| `OpenBox-3.2.0-arm64-windows-sbom.json` | ARM64 | SBOM (CycloneDX 1.4) |
 
 The Windows archive ships with the same `.sha256` sidecar and `.sig` signature as the AppImages, verified by `install.ps1`; the in-app update check uses the Rust verifier. The native-host executable is the same binary that archive carries, published on its own for source checkouts, and it goes through the same checksum and signature ladder.
 
 The macOS bundle is signed the same way. `install-macos.sh` verifies its SHA-256 checksum and Ed25519 signature before it installs it. The bundle is also ad-hoc signed, so macOS asks you to allow it on first launch.
 
-<Callout type="note" title="Update installs are AppImage-only in 3.0">
-The in-app update check works on every platform, but the verified install step in the 3.0 Rust server is implemented for the AppImage only. On Windows and macOS, install a new release by running the new release's `install.ps1` or `install-macos.sh --replace`. See [Updating](/updating/).
+<Callout type="note" title="Update installs are AppImage-only">
+The in-app update check works on every platform, but the verified install step in the Rust server is implemented for the AppImage only. On Windows and macOS, install a new release by running the new release's `install.ps1` or `install-macos.sh --replace`. See [Updating](/updating/).
 </Callout>
 
 ## AppImage with installer, recommended
@@ -68,7 +68,7 @@ The in-app update check works on every platform, but the verified install step i
 The installer pins the release public key, verifies the SHA-256 checksum, and verifies the Ed25519 signature before installing to `~/.local/bin`.
 
 ```bash
-VERSION=3.0.0
+VERSION=3.2.0
 curl --proto '=https' --tlsv1.2 --fail --location \
   --output install.sh \
   "https://github.com/vindeckyy/OpenBoxGL/releases/download/v${VERSION}/install.sh"
@@ -99,7 +99,7 @@ chmod +x OpenBox-$(uname -m).AppImage
 Windows 10 and 11 on x86_64 or ARM64 install from a signed portable archive. Download the archive, extract it, and run the bundled installer. The installer resolves and pins the release public key, verifies the archive's SHA-256 checksum and its Ed25519 signature, and only then extracts the runtime to `%LOCALAPPDATA%\OpenBox\share\openbox`.
 
 ```powershell
-$Version = '3.0.0'
+$Version = '3.2.0'
 Invoke-WebRequest -UseBasicParsing -OutFile OpenBox-x86_64-windows.zip `
   "https://github.com/vindeckyy/OpenBoxGL/releases/download/v$Version/OpenBox-x86_64-windows.zip"
 Expand-Archive OpenBox-x86_64-windows.zip -DestinationPath .
@@ -107,7 +107,7 @@ Get-Content .\OpenBox\scripts\install.ps1   # read it before running it
 powershell -ExecutionPolicy Bypass -File .\OpenBox\scripts\install.ps1 -Tag "v$Version"
 ```
 
-The `install.ps1` release asset is the same installer that ships inside the archive, and it needs the release verifier (`updates.py`) one directory above it. The verifier is the trust anchor for the Ed25519 check, so it is never downloaded on its own — run the script from the extracted release, where `updates.py` sits one directory above it.
+The `install.ps1` release asset is the same installer that ships inside the archive, and it needs the release verifier at `app\updates.py` under the extracted release root (`..\app\updates.py` relative to `scripts\`). The verifier is the trust anchor for the Ed25519 check, so it is never downloaded on its own: run the script from the extracted release, where that verifier is already in place.
 
 To launch right after installing, add `-Run`. Install to a different directory with `-InstallDir`, or skip the user `PATH` edit with `-NoPathUpdate`. The installer requires Windows PowerShell 5.1 and Python 3.11 or newer on `PATH`; it needs neither curl nor OpenSSL, because signature verification uses the same standard-library RFC 8032 implementation as the in-app update check. The portable runtime does not need Python: `OpenBox\openbox.cmd` launches the bundled `openbox-server.exe`.
 
@@ -118,7 +118,7 @@ It keeps the previous runtime at `share\openbox.previous`, registers the Start M
 macOS 11 or newer on Apple Silicon or Intel installs from the signed universal app bundle. The installer pins the release key, verifies the bundle's SHA-256 checksum and Ed25519 signature, and installs `OpenBox.app` into `~/Applications`:
 
 ```bash
-VERSION=3.0.0
+VERSION=3.2.0
 curl --proto '=https' --tlsv1.2 --fail --location \
   --output install-macos.sh \
   "https://github.com/vindeckyy/OpenBoxGL/releases/download/v${VERSION}/install-macos.sh"
@@ -135,7 +135,7 @@ Install the published bundle directly — no build step needed:
 ```bash
 curl --proto '=https' --tlsv1.2 --fail --location \
   --output OpenBox-x86_64.flatpak \
-  "https://github.com/vindeckyy/OpenBoxGL/releases/download/v3.0.0/OpenBox-x86_64.flatpak"
+  "https://github.com/vindeckyy/OpenBoxGL/releases/download/v3.2.0/OpenBox-x86_64.flatpak"
 flatpak install --user --bundle OpenBox-x86_64.flatpak
 flatpak run io.openbox.GameLauncher
 ```
@@ -147,7 +147,7 @@ git clone https://github.com/vindeckyy/OpenBoxGL.git
 cd OpenBoxGL
 cargo build --release --locked -p openbox-cli
 cp target/release/openbox-server .
-flatpak-builder --user --install --force-clean build-dir io.openbox.GameLauncher.yml
+flatpak-builder --user --install --force-clean build-dir packaging/io.openbox.GameLauncher.yml
 flatpak run io.openbox.GameLauncher
 ```
 
@@ -181,14 +181,14 @@ openbox --web    # headless Rust server on loopback
 | glibc 2.35 or newer | Yes | Not applicable | Yes | Not applicable | Not applicable |
 | Windows 10 or 11, x86_64 or ARM64 | Not applicable | Not applicable | Not applicable | Yes | Not applicable |
 | macOS 11 or newer, Apple Silicon or Intel | Not applicable | Not applicable | Not applicable | Not applicable | Yes |
-| WebKitGTK for native window | Bundled | Bundled | Required, libwebkit2gtk-4.1 | Not used | Not used |
+| WebKitGTK for native window | Required, system `libwebkit2gtk-4.1` (browser fallback without it) | Bundled | Required, libwebkit2gtk-4.1 | Not used | Not used |
 | WebView2 runtime for native window | Not used | Not used | Not used | Required by `native_host.exe`; already present on Windows 11 and most Windows 10 | Not used |
 | WKWebView for native window | Not used | Not used | Not used | Not used | Built in |
 | Rust toolchain | Not needed | Not needed | 1.92+ | Only to build from source | Only to build from source |
 | Python | Not required; `python3` 3.11+ only for `.py` plugins | Not required; `python3` 3.11+ only for `.py` plugins | 3.11+ only for `OPENBOX_BACKEND=python` | 3.11+ only for `install.ps1` and `.py` plugins | Not required to run; `python3` 3.11+ for `install-macos.sh` and `.py` plugins |
-| flatpak and flatpak-builder | Not needed | Required | Not needed | Not needed | Not needed |
+| flatpak and flatpak-builder | Not needed | `flatpak` required; `flatpak-builder` only to build from the manifest | Not needed | Not needed | Not needed |
 | git | Not needed | Not needed | Required | Not needed | Not needed |
 | FUSE to mount AppImages | Required | Not needed | Not needed | Not applicable | Not applicable |
 | bubblewrap bwrap | Optional, plugins sandboxed when present | Bundled check | Optional | Not applicable | Not applicable |
 
-See [Installation](/install/) for prerequisites in detail, [Updating](/updating/) for the update flow and rollback, and [Getting started](/getting-started/) for the first import. v3.0.0 publishes signed x86_64 and aarch64 AppImages, an x86_64 Flatpak bundle, signed x86_64 and ARM64 Windows portable archives, and a signed universal macOS app bundle.
+See [Installation](/install/) for prerequisites in detail, [Updating](/updating/) for the update flow and rollback, and [Getting started](/getting-started/) for the first import. v3.2.0 publishes signed x86_64 and aarch64 AppImages, an x86_64 Flatpak bundle, signed x86_64 and ARM64 Windows portable archives, and a signed universal macOS app bundle.

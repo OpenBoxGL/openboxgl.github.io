@@ -28,8 +28,8 @@ A request flows through a fixed set of stages. Knowing the order tells you which
 ```text
 request
  ├─ host header not loopback? → 403 BAD_HOST
+ ├─ method not GET/POST? → 405 METHOD_NOT_ALLOWED (Allow: GET, POST)
  ├─ public GET path? → serve asset, no token
- ├─ method not GET/POST? → 404 ROUTE_NOT_FOUND
  ├─ missing/wrong token? → 403 Unauthorized (429 RATE_LIMITED after 10/60s)
  ├─ /api/host/* with X-OpenBox-API-Version major ≠ 2? → 409 HOST_API_UNSUPPORTED
  ├─ /api/v1/* → 410 V1_API_REMOVED
@@ -73,6 +73,8 @@ JSON responses are served with `Cache-Control: no-store`, `X-Content-Type-Option
 | 409 | `{"error":"Download the LaunchBox metadata database first.","code":"CONFLICT","request_id":"…"}` | Metadata routes that need the LaunchBox database (for example `GET /api/v2/metadata/search`) before it is downloaded |
 | 503 | `{"error":"OpenBox library data needs recovery before this operation can continue.","code":"STATE_UNAVAILABLE"}` | Corrupt state file |
 | 503 | `{"error":"Server is busy. Close an unused tab and try again.","code":"SSE_BUSY","retry_after":5}`, with `Retry-After: 5` | `GET /api/v2/events` already has its 16 subscribers |
+| 405 | `{"error":"Method not allowed.","code":"METHOD_NOT_ALLOWED"}`, with `Allow: GET, POST` | Any method other than GET or POST |
+| 504 | `{"error":"Request timed out.","code":"REQUEST_TIMEOUT"}` | The handler did not finish within 30 seconds |
 | 500 | `{"error":"Unexpected server error. Copy the diagnostic log from Settings and include it in your report.","code":"INTERNAL_ERROR"}` | Unhandled exception |
 
 ## Versioned surface
@@ -80,8 +82,8 @@ JSON responses are served with `Cache-Control: no-store`, `X-Content-Type-Option
 - **Public v2 contract (`/api/v2/*`)**: The stable public API. Every `/api/v2/*` route is part of the ratcheted contract; 3.0 adds Save Vault, Achievement Trail, Deal Radar, Time Capsules, Milestones, and Backlog Itinerary on [API 3.0 changes](/reference/api/three-zero/). The 2.0 and 2.1 transitions are recorded on [API 2.0 changes](/reference/api/two-zero/) and [API 2.1 changes](/reference/api/two-one/).
 - **Native host channel (`/api/host/*`)**: The authenticated channel the bundled native windows use (`launch`, `resume`, `shutdown`, `capabilities`). Host requests carry `X-OpenBox-API-Version: 2`; a mismatched major version is refused `409 HOST_API_UNSUPPORTED` before any route runs.
 - **Removed surfaces**: `/api/v1/*` returns `410 V1_API_REMOVED`; the legacy host names `/api/launch`, `/api/shutdown`, and `/api/native/capabilities` return `410 HOST_CHANNEL_RETIRED`; any other unversioned `/api/*` path with a v2 twin returns `410 API_VERSION_REQUIRED`. `OPENBOX_ENABLE_V1_API` is ignored.
-<Callout type="note" title="3.0.0 is the newest build">
-OpenBox 3.0 serves `/api/v2` and `/api/host` from the Rust `openbox-server`. The 3.0 additions — Save Vault, Achievement Trail, Deal Radar, Player's Log, Milestones, and Backlog Itinerary — are on [API 3.0 changes](/reference/api/three-zero/). The 2.1 transition to v2-only dispatch is on [API 2.1 changes](/reference/api/two-one/), and the 2.0 contract changes remain on [API 2.0 changes](/reference/api/two-zero/).
+<Callout type="note" title="3.2.0 is the newest build">
+OpenBox 3.2.0 (published 2026-12-26) serves `/api/v2` and `/api/host` from the Rust `openbox-server`: 418 routes in total, 414 public plus 4 host. The 3.2 additions include the Continue shelf pins endpoint (`POST /api/v2/library/pins`), native Epic import (`POST /api/v2/import/epic`), and whole-library metadata matching (`scope: "library"` on `POST /api/v2/metadata/matches/preview`), documented on the [library and settings](/reference/api/library-and-settings/) and [content and imports](/reference/api/content-and-imports/) pages. The 3.0 additions (Save Vault, Achievement Trail, Deal Radar, Player's Log, Milestones, and Backlog Itinerary) are on [API 3.0 changes](/reference/api/three-zero/). The 2.1 transition to v2-only dispatch is on [API 2.1 changes](/reference/api/two-one/), and the 2.0 contract changes remain on [API 2.0 changes](/reference/api/two-zero/).
 </Callout>
 
 - **v2 surface added before 2.0**: Modern workflows introduced in v1.7.0 through 1.19.1, now part of the public contract:

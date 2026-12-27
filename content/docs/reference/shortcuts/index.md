@@ -11,9 +11,9 @@ OpenBox is designed for seamless navigation whether you are sitting at a desktop
 
 Press <kbd>F1</kbd> or <kbd>?</kbd> anywhere outside a text field and dialogs to open **Help & shortcuts**, also in the Tools menu. It has three tabs:
 
-- **Start here** — cards for adding games, setting up emulators, fetching artwork, and playing, plus buttons to reopen setup, open Library checkup, and report an issue.
-- **Glossary** — plain-language definitions of shelf, emulator, ROM, BIOS, metadata, artwork, profile, playlist, collection, Big Box, and resume.
-- **Shortcuts** — a short static list (`Ctrl/Cmd+K`, `/`, `Enter`, the arrow keys, `F`, `Shift+M`, `Esc`, and `F1` / `?`). It is a frozen table in the app and does **not** reflect remapped bindings, so use this reference page for the full, current set.
+- **Start here**: eight cards: add games, import from LaunchBox, import from ES-DE, set up emulators, fetch artwork, the Continue shelf, quit-reminder bookmarks, and save history.
+- **Glossary**: plain-language definitions of Continue shelf, bookmark, resume, save history, migration, shelf, emulator, ROM, BIOS, metadata, artwork, profile, playlist, collection, and Big Box.
+- **Shortcuts**: a short static list (`Ctrl/Cmd+K`, `Ctrl/Cmd+K` then `>` for palette actions, `/`, `Enter`, the arrow keys, `F`, `Shift+M`, `Esc`, and `F1` / `?`). It is a frozen table in the app and does **not** reflect remapped bindings, so use this reference page for the full, current set.
 
 ## Desktop Keyboard Shortcuts
 
@@ -39,9 +39,9 @@ Press <kbd>F1</kbd> or <kbd>?</kbd> anywhere outside a text field and dialogs to
 Open **Settings → Controller**. Every row in this table can be changed there; the settings are stored as `keyboard_map` and `controller_map` and take effect when you save Settings.
 
 - **Keyboard actions.** Play, Back, Favorite, Random game, Previous page, Next page, Pause menu, Filter and sort menu, Search, Open settings, Reader previous page, and Reader next page each have a text field and a **Press a key** capture button. Click the button, press the combination, and the field fills in. Allowed specs are a single key, a digit, `F1`-`F12`, an arrow, `PageUp`/`PageDown`, `Home`, `End`, `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, or one of those with `Ctrl`, `Alt`, and/or `Shift` in front. Modifier-only presses and unsupported keys are refused with a message naming the action and the key.
-- **Clearing a binding.** Clear the field (or blank it) and save. An empty entry is dropped rather than stored, so the action becomes unbound.
+- **Clearing a binding does not unbind it.** Clear the field (or blank it) and save, and the empty entry is dropped rather than stored. At runtime the built-in defaults are merged underneath your saved map, so the action falls back to its default key. There is no unbound state through this UI; to move an action off a key, bind it to a different key.
 - **Duplicates are refused for keyboard keys.** A shortcut already assigned to another action fails validation on the client and again on the server ("is assigned to both …"), and the offending field keeps focus.
-- **Controller buttons are cleared the same way.** The eight controller actions are number inputs for button indices `0`-`31`; empty means unassigned. Clearing one frees that button for another action.
+- **Controller buttons behave the same way.** The eight controller actions are number inputs for button indices `0`-`31`. Clearing one drops the entry, so the action falls back to its default button index rather than becoming unassigned; it does not free the button if that button is the action's default.
 - **Duplicates ask before swapping for controllers.** Type a button that another action already uses and OpenBox asks **Swap controller buttons** with "Button N is already assigned to X. Swap assignments?". Confirming exchanges the two assignments; declining restores the previous value. Buttons `12`-`15` are the D-pad on most pads and trigger a second confirmation when assigned to an action other than the two paging actions.
 
 Defaults are Play `Enter`, Back `Escape`, Favorite `f`, Random `r`, Previous page `PageUp`, Next page `PageDown`, Pause `p`, Filter and sort menu `m`, Search `/`, Open settings `Ctrl+,`, and Reader previous/next `ArrowLeft`/`ArrowRight`. A remapped Back key does not inherit <kbd>Backspace</kbd>: that second key only works while Back is still `Escape`.
@@ -142,7 +142,7 @@ The CLI can dispatch `openbox://resume/<id>`, `openbox://moment/<id>`, and `open
 
 ## Big Box Gamepad Bindings
 
-OpenBox maps standard gamepad inputs. Every action below uses a button index `0`-`31`, editable in Settings → Controller; clear an index to unassign it, and a duplicate index asks for confirmation before the two assignments are swapped.
+OpenBox maps standard gamepad inputs. Every action below uses a button index `0`-`31`, editable in Settings → Controller; clearing an index restores that action's default button (there is no unassigned state), and a duplicate index asks for confirmation before the two assignments are swapped.
 
 | Button | Default Index | Action | Description |
 | --- | --- | --- | --- |

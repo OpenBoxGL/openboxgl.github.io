@@ -9,15 +9,17 @@ Backlog Itinerary (ADR 0113, 3.0) turns an unfinished library into a capacity-bo
 
 Open **Tools > Backlog Itinerary**, or call `POST /api/v2/itinerary/plan`. Inputs:
 
-- **Horizon** — 7 to 365 days.
-- **Pace** — 5 to 960 minutes per day.
-- **Strategy** — `quick-wins` (shortest first), `comeback` (games you have already started), or `raided` (prioritize RetroAchievements progress).
+- **Horizon in days (7–365)** (`horizon_days`).
+- **Play pace in minutes per day (5–960)** (`minutes_per_day`).
+- **Ordering strategy** (`strategy`): `quick-wins` (Quick Wins, shortest estimates first), `comeback` (Comeback, most hours already invested), or `raided` (RA Mastery Focus, highest RetroAchievements %).
+- **Limit to platforms** (`platforms`, optional): leave every platform unchecked for all platforms.
+- **Fetch missing time-to-beat estimates from IGDB (when configured)** (`fetch_igdb`, optional, off unless you tick it): only then does building a plan make IGDB requests, and only when IGDB is configured.
 
-The response returns `entries` (scheduled games with an estimate), `later` (games that did not fit), and `capacity_hours`.
+The plan comes back nested under `plan`: `plan.entries` (scheduled games with an estimate), `plan.later` (game ids that did not fit), `plan.later_hours`, and `plan.capacity_hours`. When `fetch_igdb` is on, IGDB is configured, and some eligible games are missing estimates, the route instead queues a job and returns `202` with `{"state": "queued", "job_id": ...}`; the fetch runs sequentially, one game at a time, and the plan is stored when the job finishes.
 
 ## How estimates are made
 
-1. **IGDB** time-to-beat, when the game has an IGDB match. The lookup is a bounded concurrency-2 job and is cached under `cache/igdb/`.
+1. **IGDB** time-to-beat, when the game has a stored or cached IGDB estimate. Missing estimates are fetched only when you opt in with **Fetch missing time-to-beat estimates from IGDB (when configured)**; that fetch is sequential and caches results under `cache/igdb/`.
 2. **Own history** median completion time, when you have at least 3 completed samples for comparable games.
 3. **Labeled default** of 8.0 hours when neither is available.
 4. **RetroAchievements progress** refines the remaining estimate when a matching cache exists.
@@ -26,7 +28,7 @@ The plan shows which source produced each estimate.
 
 ## Live status
 
-Each entry is `done`, `on_track`, `behind`, or `stale`. The status is derived from elapsed days, your playtime since the plan started, and the estimate. A completed entry is pinned; **Replan** rebuilds around it.
+Each entry is `done`, `on_track`, `behind`, or `stale` (shown as Done, On track, Behind, and Removed/hidden). The status is derived from elapsed days, your playtime since the plan started, and the estimate. A completed entry is pinned; **Re-plan** rebuilds around it.
 
 ```bash
 curl -H "X-OpenBox-Token: $TOKEN" http://127.0.0.1:$PORT/api/v2/itinerary
@@ -35,7 +37,7 @@ curl -X POST -H "X-OpenBox-Token: $TOKEN" -H "Content-Type: application/json" \
   http://127.0.0.1:$PORT/api/v2/itinerary/plan
 ```
 
-**Abandon** clears the active plan. The plan is stored in `state["itinerary"]`; deleting it loses only the schedule, not progress.
+**Abandon plan** clears the active plan. The plan is stored in `state["itinerary"]`; deleting it loses only the schedule, not progress.
 
 ## Related pages
 

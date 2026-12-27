@@ -58,7 +58,7 @@ Both tools are optional: only the matching format needs them, and every other pl
 
 ## Playing with achievements
 
-- **Inject credentials** (Settings or the RA section) writes `cheevos_*` settings into RetroArch and the equivalent configs for Dolphin and PCSX2, for both native and Flatpak paths. With credentials injected, RetroArch enables achievements in-game (hardcore mode included) without further setup.
+- **Inject credentials into emulators** (in the **Tools > RetroAchievements account** dialog) writes `cheevos_*` settings into RetroArch and the equivalent configs for Dolphin and PCSX2, for both native and Flatpak paths. With credentials injected, RetroArch enables achievements in-game (hardcore mode included) without further setup.
 - Progress, earned, hardcore, beaten, mastered, is fetched from the RetroAchievements API and shown per game.
 - Badges load from `media.retroachievements.org` on demand and are cached locally.
 - **Provider totals and source filters.** The achievement tabs show every source a game has — RetroAchievements, Steam, and `plugin:<id>:<source>` — with each provider's earned/total counts. The library's smart filters can include or exclude an **Achievement source**, so "Steam games I have achievements in" is one rule.
@@ -73,7 +73,7 @@ Steam is a second achievement source, not a RetroAchievements feature. With a St
 
 | Problem | Cause / fix |
 | --- | --- |
-| `"Configure RetroAchievements first."` | No credentials saved. Add username + API key in Settings or `~/.env` and restart. |
+| `"Configure RetroAchievements first."` | No credentials saved. Add username + API key in **Tools > RetroAchievements account** or `~/.env` and restart. |
 | `"RetroAchievements rejected those credentials."` | The username/key did not validate against `API_GetUserProfile.php` (HTTP `401`/`403` or a profile without a `User`). Double-check the API key (it is not your password). |
 | No match found for a ROM | The hash does not match a set on RetroAchievements, or the platform is not auto-matched. Verify the ROM is the exact dump; use a different ROM set; or enter the Game ID manually. |
 | `"chdman is required to hash this game's format."` | Install `chdman` (MAME tools) and make sure it is on `PATH`; only PlayStation `.chd` files need it. |

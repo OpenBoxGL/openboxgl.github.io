@@ -3,7 +3,7 @@ title: Plugin hooks reference
 description: The base hook payloads, capability hooks, service requests, and response rules.
 ---
 
-Plugin API v2 is required in 3.0. A `.py` entry exports one function per declared hook: `def library(payload)`, `def before_launch(payload)`, `def after_session(payload)`, `def command(payload)`, `def library_source(payload)`, `def events(payload)`, and the capability hooks `def storefront(payload)`, `def metadata(payload)`, `def media(payload)`, `def stats(payload)`, `def emulator(payload)`, and `def discovery(payload)`. A native executable entry receives the same JSON Lines request. The runner calls the matching function with the decoded payload and writes the returned dict as JSON. If the module does not export the hook function, the payload passes through unchanged.
+Plugin API v2 is required in 3.0. A `.py` entry exports one function per declared hook: `def library(payload)`, `def before_launch(payload)`, `def after_session(payload)`, `def command(payload)`, `def library_source(payload)`, `def events(payload)`, and the capability hooks `def storefront(payload)`, `def metadata(payload)`, `def media(payload)`, `def stats(payload)`, `def emulator(payload)`, and `def discovery(payload)`. A native executable entry receives the same JSON Lines request. The runner calls the matching function with the decoded payload and writes the returned dict as JSON. If the module does not export the hook function, the v2 runner returns an error frame (`Plugin has no hook: <hook>`); a non-dict return likewise returns an error frame (`Plugin result must be an object.`). There is no echo fallback: the host logs the failure and, for chained hooks, continues with the last good payload.
 
 <Callout type="note" title="3.0 hook wiring">
 The Rust 3.0 server invokes `command`, `events`, and the six capability hooks. The `library`, `before_launch`, `after_session`, and `library_source` hooks are currently invoked only by the Python fallback (`OPENBOX_BACKEND=python`). The Rust server emits `app_startup` and `app_shutdown`; the other lifecycle events are Python-fallback-only.
@@ -42,7 +42,7 @@ Contract:
 
 - Return a dict with `args` (list of non-empty strings) and `cwd` (string), or `{"cancel": true, "error": "..."}` to abort the launch with that message.
 - The hook may adjust arguments, but it must not swap the binary (`args[0]` must stay the same executable) or move the working directory outside the game or data directories.
-- A non-dict return falls back to the input payload (the runner echoes it); structurally invalid `args`/`cwd` (missing keys, empty argv, non-string parts, swapped binary, out-of-bounds `cwd`) is discarded with a logged warning and the host launches with the original command instead.
+- A non-dict return is an error frame from the runner, so that plugin is skipped and the chain continues with the previous payload; structurally invalid `args`/`cwd` (missing keys, empty argv, non-string parts, swapped binary, out-of-bounds `cwd`) is discarded with a logged warning and the host launches with the original command instead.
 - `{"cancel": true}` raises `"Launch canceled by a plugin."` (or the plugin's `error` text) and aborts the launch.
 - Plugins run in sorted order; each sees the previous plugin's `args`/`cwd` output.
 
@@ -88,7 +88,7 @@ def command(payload):
 
 ## `library_source`
 
-Payload: `{"api_version": 1, "settings"?: {...}}`. Declaring this hook makes the plugin a **library importer**.
+Payload: `{"api_version": 2, "settings"?: {...}}`. Declaring this hook makes the plugin a **library importer**.
 
 Contract:
 

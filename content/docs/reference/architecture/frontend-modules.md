@@ -1,9 +1,9 @@
 ---
 title: Frontend modules
-description: Inventory of the 60 static/ JS modules, entry wiring, and the search worker contract.
+description: Inventory of the 61 static/ JS modules, entry wiring, and the search worker contract.
 ---
 
-The web UI ships as `index.html` plus 60 ES modules in `static/` (58 domain modules plus `app.js` and `worker.search.js`), served from `/static/*` with cache headers. `app.js` is the entry point; every other main-thread module imports shared state and helpers from `state.js` / `util.js`.
+The web UI ships as `index.html` plus 61 ES modules in `static/` (59 domain modules plus `app.js` and `worker.search.js`), served from `/static/*` with cache headers. `app.js` is the entry point; most main-thread modules import shared state and helpers from `state.js` / `util.js`, with deliberate exceptions that import neither (the pure helpers `pure.js`, `machines.js`, `pointer_nav.js`, `emulators.js`, and `continue_shelf.js`, plus `util.js` itself and the search worker).
 
 ## Module inventory
 
@@ -17,6 +17,7 @@ The web UI ships as `index.html` plus 60 ES modules in `static/` (58 domain modu
 | `clips.js` | Record That clip gallery and reel actions |
 | `compat.js` | Compatibility report dialog (`GET /api/v2/compat/report`) (2.0) |
 | `constellation.js` | Library relationship graph |
+| `continue_shelf.js` | Continue shelf selector, pins, and bookmarks for desktop and Big Box (3.2) |
 | `defs.js` | Settings > Emulators: check, install, and roll back the signed definition pack |
 | `details.js` | Popped-out game details window: URL detection, geometry memory, and opening |
 | `dialogs.js` | Dialog manager (focus trap, Escape to close) |
@@ -75,6 +76,6 @@ The web UI ships as `index.html` plus 60 ES modules in `static/` (58 domain modu
 Trigram expansion runs off the main thread with identical logic to the main-thread index (`util.js` / `state.js` `indexTerms`) so results match either path.
 
 - Worker script: `static/worker.search.js`, spawned by `library.js` via `new Worker('./static/worker.search.js')`.
-- Request: `postMessage {id, type, ...}` where `type` is `search` (`{query, games}`), `expand` (trigram expansion), or `warm`.
-- Response: `postMessage {id, type: 'search', results, count}` (or `{id, type: 'expand', trigrams}`, `{id, type: 'warm', ok: true}`); unknown types and exceptions return `{id, error}`.
+- Request: `postMessage {id, type, ...}` where `type` is `search` (`{query, games}`), `expand` (trigram expansion), `warm`, or `facets` (facet counts from `{platforms, platform_categories, generation}`; the platform list is cached in the worker and only resent when it changes).
+- Response: `postMessage {id, type: 'search', results, count}` (or `{id, type: 'expand', trigrams}`, `{id, type: 'warm', ok: true}`, `{id, type: 'facets', generation, counts}`); unknown types and exceptions return `{id, error}`.
 - Fallback: when `Worker` is unavailable, `library.js` uses the main-thread `filteredGames()` / index path directly — same results, main-thread cost.

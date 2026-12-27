@@ -17,7 +17,7 @@ Windows builds are **x86_64 and ARM64** (ARM64 since 2.0).
 | Windows PowerShell 5.1 | Installer and launchers | Ships with Windows. PowerShell 7 is not required. |
 | Python 3.11 or newer | Installer and `.py` plugins | `python.exe` or `py.exe` must be on `PATH`; set `OPENBOX_PYTHON` to point at another interpreter. The portable runtime uses the bundled `openbox-server.exe` and needs no Python. |
 | WebView2 runtime | The native window | Present on Windows 11 and most Windows 10 systems. Without it, OpenBox runs the same UI in a browser app window. |
-| Visual Studio Build Tools, C++ workload | Building the native host from source | Not needed for the released install, which ships the compiled host. See [the native window](#the-native-window). |
+| Visual Studio Build Tools, C++ workload | Building the native host from source | Not needed for the released install, which ships the compiled host, and not needed in a source checkout if you use the standalone native-host release asset instead. See [the native window](#the-native-window). |
 
 The installer itself needs Python 3.11+, because it runs the release verifier (`updates.py`) to check the signature. The installed app does not need Python.
 
@@ -26,7 +26,7 @@ The installer itself needs Python 3.11+, because it runs the release verifier (`
 Download the release archive from the tag you want, extract it, and run the bundled installer at `OpenBox\scripts\install.ps1`. The installer pins the release public key, verifies its SHA-256 against a committed anchor, and verifies the archive's `.sha256` sidecar and Ed25519 signature before extracting anything.
 
 ```powershell
-$Version = '3.0.0'
+$Version = '3.2.0'
 Invoke-WebRequest -UseBasicParsing -OutFile OpenBox-x86_64-windows.zip `
   "https://github.com/vindeckyy/OpenBoxGL/releases/download/v$Version/OpenBox-x86_64-windows.zip"
 Expand-Archive OpenBox-x86_64-windows.zip -DestinationPath .
@@ -34,22 +34,22 @@ Get-Content .\OpenBox\scripts\install.ps1   # read it before running it
 powershell -ExecutionPolicy Bypass -File .\OpenBox\scripts\install.ps1 -Tag "v$Version"
 ```
 
-Omit `-Tag` to install the latest release instead of the pinned one above; the current release is **3.0.0**. Pass `-Run` to start OpenBox when the install finishes:
+Omit `-Tag` to install the latest release instead of the pinned one above; the current release is **3.2.0**. Pass `-Run` to start OpenBox when the install finishes:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\OpenBox\scripts\install.ps1 -Run
 ```
 
-Run the script from the extracted `OpenBox\scripts\` folder. It resolves the release verifier (`updates.py`) one directory above itself, and the verifier is the trust anchor for the Ed25519 check, so it is never downloaded on its own — a fetched verifier could be replaced by whoever served it. The release also publishes `install.ps1` as a standalone asset, but it is the same installer that ships inside the archive, so a standalone copy only works from the extracted release, where `updates.py` is one directory above it.
+Run the script from the extracted `OpenBox\scripts\` folder. It resolves the release verifier at `OpenBox\app\updates.py` (`..\app\updates.py` from `scripts\`), and the verifier is the trust anchor for the Ed25519 check, so it is never downloaded on its own: a fetched verifier could be replaced by whoever served it. The release also publishes `install.ps1` as a standalone asset, but it is the same installer that ships inside the archive and it dies on its own; a standalone copy only works from the extracted release or a source checkout, where `app\updates.py` sits beside the `scripts\` folder. It also needs Python 3.11 or newer for that verifier.
 
-The installer always fetches the archive for your architecture (`OpenBox-x86_64-windows.zip` or `OpenBox-arm64-windows.zip`), its `.sha256`, and its `.sig` from the release tag into a fresh temp directory — placing those files next to the script yourself has no effect. For a mirrored or offline key, pass `-PublicKeyPath` instead.
+The installer always fetches the archive for your architecture (`OpenBox-x86_64-windows.zip` or `OpenBox-arm64-windows.zip`), its `.sha256`, and its `.sig` from the release tag into a fresh temp directory, so placing those files next to the script yourself has no effect. For a mirrored or offline key, pass `-PublicKeyPath` instead.
 
 ### What the installer does
 
 <Steps>
 
 <li>Resolves `openbox-release.pub` from the release and checks its SHA-256 against the pinned bootstrap anchor. `-PublicKeyPath` replaces that anchor for mirror or offline installs, and the checksum and signature gates still apply.</li>
-  <li>Downloads `OpenBox-x86_64-windows.zip` with its `.sha256` and `.sig`, then fails closed if any check does not match. `-Arch` accepts `x86_64`/`amd64` and `arm64`/`aarch64`; the ARM64 lane ships `OpenBox-arm64-windows.zip` starting with 2.0.</li>
+  <li>Downloads the archive for the resolved architecture (`OpenBox-x86_64-windows.zip` or `OpenBox-arm64-windows.zip`) with its `.sha256` and `.sig`, then fails closed if any check does not match. `-Arch` accepts `x86_64`/`amd64`/`x64` and `arm64`/`aarch64`, defaults to `OPENBOX_ARCH` and then the host CPU, and rejects an architecture that does not match the machine.</li>
   <li>Extracts the archive, which must contain exactly one top-level `OpenBox/` folder with `openbox-server.exe`, `native_host.exe`, and the Python fallback files.</li>
   <li>Moves the runtime to `<InstallDir>\share\openbox`, keeping any previous install at `<InstallDir>\share\openbox.previous`.</li>
   <li>Registers the Start Menu shortcut and the `openbox://` protocol handler for the current user.</li>
@@ -63,18 +63,18 @@ Nothing is extracted before every verification step passes.
 
 | Option | Effect |
 | --- | --- |
-| `-Tag <tag>` | Release tag to install. The latest release is used when omitted. |
+| `-Tag <tag>` | Release tag to install. Defaults to `OPENBOX_RELEASE_TAG`, then the latest release. |
 | `-InstallDir <path>` | Bin root. Defaults to `OPENBOX_INSTALL_DIR`, then `%LOCALAPPDATA%\OpenBox`. The runtime lands in `<InstallDir>\share\openbox`. |
 | `-Run` | Launch OpenBox after a successful install. |
 | `-NoPathUpdate` | Skip adding the runtime folder to the user `PATH`. |
-| `-Arch <arch>` | Artifact architecture, `x86_64` or `arm64`. Defaults to the host CPU; the ARM64 lane ships `OpenBox-arm64-windows.zip` starting with 2.0. Anything else is rejected. |
+| `-Arch <arch>` | Artifact architecture: `x86_64` (aliases `amd64`, `x64`) or `arm64` (alias `aarch64`). Defaults to `OPENBOX_ARCH`, then the host CPU. A value that does not match the machine, or anything else, is rejected. |
 | `-PublicKeyPath <file>` | Use a local release public key instead of the pinned anchor, for mirrors and offline installs. |
-| `-ReleaseBase <url>` | Base URL the release assets are served from. Defaults to the project's GitHub releases. |
-| `-Repo <owner/name>` | Repository to resolve releases from. |
+| `-ReleaseBase <url>` | Base URL the release assets are served from. Defaults to `OPENBOX_RELEASE_BASE`, then the project's GitHub releases download URL for `-Repo`. |
+| `-Repo <owner/name>` | Repository to resolve releases from. Defaults to `vindeckyy/OpenBoxGL`. |
 
 ### Uninstall
 
-The release ships the uninstaller inside the archive, at `scripts\uninstall.ps1` — it is not published as a standalone release asset, so there is no separate download for it. It is the exact mirror of the installer, and it removes precisely what `install.ps1` creates:
+The release ships the uninstaller inside the archive, at `scripts\uninstall.ps1`. It is not published as a standalone release asset, so there is no separate download for it. It is the exact mirror of the installer, and it removes precisely what `install.ps1` creates:
 
 - the install tree at `<InstallDir>\share\openbox` and its `openbox.previous` rollback copy, dropping the now-empty `share\` and bin roots when nothing else lives there;
 - the install's entry in your user `PATH`;
@@ -97,11 +97,11 @@ powershell -ExecutionPolicy Bypass `
   -File "D:\Apps\OpenBox\share\openbox\scripts\uninstall.ps1" -InstallDir "D:\Apps\OpenBox"
 ```
 
-It runs on Windows PowerShell 5.1 with the standard library only, and takes one optional argument, `-InstallDir <path>`, if the installer used something other than `%LOCALAPPDATA%\OpenBox` (it also honors `OPENBOX_INSTALL_DIR`). The `-WhatIf` example above previews the whole thing before anything is removed.
+It runs on Windows PowerShell 5.1 and needs no Python. It takes one optional argument, `-InstallDir <path>`, if the installer used something other than `%LOCALAPPDATA%\OpenBox` (it also honors `OPENBOX_INSTALL_DIR`), plus the standard PowerShell `-WhatIf` switch shown above, which previews the whole thing before anything is removed.
 
 <Callout type="note" title="Your library is never touched">
 
-The uninstaller never writes to the data directory. The library, settings, media, backups, and themes live in `%LOCALAPPDATA%\openbox-game-launcher` and survive, so reinstalling picks them straight back up. If you want the data gone too, that is a separate, deliberate deletion of the data folder — the uninstaller will not do it for you.
+The uninstaller never writes to the data directory. The library, settings, media, backups, and themes live in `%LOCALAPPDATA%\openbox-game-launcher` and survive, so reinstalling picks them straight back up. If you want the data gone too, that is a separate, deliberate deletion of the data folder. The uninstaller will not do it for you.
 
 </Callout>
 
@@ -118,12 +118,12 @@ The install contains three launchers, mirroring the `openbox` and `openbox-nativ
 | `openbox-native.ps1` | Run the native host directly, with the same fallback when the host is missing or fails. |
 
 ```powershell
-openbox                 # native window when built, otherwise the browser app window
+openbox                 # native window when the host is present, otherwise the browser app window
 openbox --web           # always use the loopback web UI in your default browser
 openbox-native          # run the native host explicitly
 ```
 
-Both scripts accept the same flags as the Linux launchers and forward them to the application. The launchers resolve `openbox-server.exe` first (`OPENBOX_SERVER_BIN`, their own folder, `%LOCALAPPDATA%\OpenBox\share\openbox`, then `PATH`) and fall back to `python.exe` / `py.exe` only when `OPENBOX_BACKEND=python` is set or no server binary exists.
+Both scripts accept the same flags as the Linux launchers and forward them to the application. The launchers resolve `openbox-server.exe` in this order: `OPENBOX_SERVER_BIN`, the share directory (`%LOCALAPPDATA%\OpenBox\share\openbox` for a default install, the repo root in a source checkout), the launcher's own folder, `target\release\openbox-server.exe` in a source checkout, then `PATH`. They fall back to `python.exe` / `py.exe` only when `OPENBOX_BACKEND=python` is set or no server binary exists.
 
 `--web` prints the server URL, `http://127.0.0.1:PORT/`, without a token. The token is per-launch and is written to the data directory as `server.token`, so the window you opened can always be re-opened from the terminal output if a browser does not appear: add it as `?token=<value>` in the browser URL, or send it in the `X-OpenBox-Token` header for API calls.
 
@@ -131,21 +131,21 @@ Both scripts accept the same flags as the Linux launchers and forward them to th
 
 The native window is a WebView2 host that renders the same UI over the loopback server. It is the Windows counterpart of the WebKitGTK host: it owns the `openbox-server.exe` lifetime, exposes the same `window.openboxNative` bridge the page already speaks, remembers window geometry, provides the tray icon and minimize-to-tray, handles `openbox://` deeplinks, allows one instance per data directory (a second launch focuses the running window), shuts the server down gracefully when the window closes, and force-kills the process tree through a job object if it does not exit.
 
-The released portable install ships this host compiled, so the native window opens as installed — no toolchain, no build step. Building it yourself is only needed when you run from a source checkout (a git clone has no `native_host.exe` beside `openbox-server.exe`), or when you want to change the host yourself:
+The released portable install ships this host compiled, so the native window opens as installed, with no toolchain and no build step. A source checkout has no `native_host.exe` in the repo root, which is where the launcher looks for it (the share directory). In a checkout you can either download the standalone host asset for your architecture (`OpenBox-x86_64-windows-native-host.exe` or `OpenBox-arm64-windows-native-host.exe`, with its `.sha256` and `.sig`), verify it, and save it as `native_host.exe` in the repo root, with no MSVC needed, or build it yourself when you want to change the host:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build_native_host_windows.ps1
 ```
 
-The script builds `native_host.exe` next to `openbox-server.exe` from `native_host_win.c` and embeds `openbox.ico` as its icon. It needs the MSVC toolchain, which means **Visual Studio Build Tools** with the **C++ workload**; the WebView2 SDK is taken from your NuGet cache when present and downloaded from nuget.org otherwise. The loader is linked statically, so the resulting binary needs no extra DLL. Release and CI builds run this same script, and the release refuses to publish a zip that does not contain the host.
+The script builds `native_host.exe` in the repo root, beside `web_app.py`, from `native\native_host_win.c` and embeds `native\openbox.ico` as its icon. Pass `-Architecture arm64` on ARM64. It needs the MSVC toolchain, which means **Visual Studio Build Tools** with the **C++ workload**; the WebView2 SDK is taken from your NuGet cache when present and downloaded from nuget.org otherwise. The loader is linked statically, so the resulting binary needs no extra DLL. Release and CI builds run this same script, and the release refuses to publish a zip that does not contain the host.
 
-Once `native_host.exe` is next to `openbox-server.exe`, every launcher uses it automatically. Set `OPENBOX_NATIVE_HOST` to point at a host binary somewhere else.
+Once `native_host.exe` is in the share directory (the install tree, or the repo root in a source checkout), every launcher uses it automatically. Set `OPENBOX_NATIVE_HOST` to point at a host binary somewhere else.
 
 If the host is missing (source checkout, or a failed build), the launchers print a warning and open the same UI in a browser app window. Nothing else changes: your library, settings, and data directory are the same either way.
 
 ### Tray and recent games
 
-With **Enable desktop tray integration** on (Settings → Advanced), the tray menu carries a **Recent games** submenu. OpenBox writes that list to `native-host-recent` in the data directory at startup and again after each recorded session: up to eight distinct games, most recent first, one `name<TAB>game id` line each. Selecting an entry launches that game directly, then lands the window on its details, so the tray is a shortcut into play rather than a way to open the library and search.
+With **Enable desktop tray integration** on (Settings → Advanced), the tray menu carries a **Recent games** submenu. OpenBox writes that list to `native-host-recent` in the data directory at startup and on the hourly maintenance tick, so a game you just played can take up to an hour to appear: up to eight distinct games, most recent first, one `name<TAB>game id` line each. Selecting an entry launches that game directly, then lands the window on its details, so the tray is a shortcut into play rather than a way to open the library and search.
 
 The Linux tray menu reads the same file. Both hosts dispatch the launch against the loopback server: on Linux the tray navigates to `?deeplink=launch&id=<game id>`, and the Windows host starts the game through the authenticated API before navigating to the matching view. The deeplink is a normal page request, so the per-launch `token` parameter still applies; it is not a separate unauthenticated entry point, and it only reaches the server instance that issued it.
 
@@ -157,16 +157,20 @@ The WebView2 runtime ships with Windows 11 and is installed on most Windows 10 s
 
 ## Which window am I using?
 
-**Settings → About** (v1.15.0) answers the question the fallback above raises. It shows four things, read from the same host report the window itself uses:
+**Settings → About** answers the question the fallback above raises. It shows eight rows. The first four come from the native host report the window itself uses:
 
 | Row | What it tells you |
 | --- | --- |
 | **Version** | The exact version you are running. This is the value to put in a [bug report](https://github.com/vindeckyy/OpenBoxGL/issues/new?template=bug_report.yml). |
 | **Platform** | `Windows`, `Linux`, or `macOS`. |
-| **Data folder** | The data directory in use — `%LOCALAPPDATA%\openbox-game-launcher` unless `OPENBOX_DATA_DIR` says otherwise. Copy it from here when backing up or reporting. |
+| **Data folder** | The data directory in use: `%LOCALAPPDATA%\openbox-game-launcher` unless `OPENBOX_DATA_DIR` says otherwise. Copy it from here when backing up or reporting. |
 | **Window** | Whether OpenBox is in its **native window** or a **browser tab**. A browser tab is a supported configuration, not a failure: it is what you get with `openbox --web`, without WebView2, or from a source checkout with no compiled host. |
+| **Library format** | The library state schema in use (7 in 3.2.0). |
+| **API version** | The public API version (2). |
+| **Plugin API** | The plugin API version required (2). |
+| **Backup format** | The library backup format written (2). |
 
-The same four values are available over the API through the native capabilities response, which reports `version`, `platform`, and `data_dir` alongside its existing fields, including the `features` object added in 1.19.1. See [API local administrator](/reference/api/local-admin/).
+The last four rows are read from `GET /api/v2/version`, not from the host report. The host values are also available over the API through the native capabilities response, which reports `version`, `platform`, and `data_dir` alongside its `features` object. See [API local administrator](/reference/api/local-admin/).
 
 ## Where your data lives
 
@@ -181,17 +185,17 @@ Set `OPENBOX_DATA_DIR` to move the library, which is read before the `.env` boot
 
 ## Updating
 
-The 3.0 in-app update **check** works on Windows, but the verified **install** step is implemented for the AppImage only; on Windows it returns "Automatic updates require an installed OpenBox copy." Update by downloading the newer Windows archive for your architecture (`OpenBox-x86_64-windows.zip` or `OpenBox-arm64-windows.zip`), extracting it, and running that release's `install.ps1`. The installer verifies the archive and keeps the previous tree at `share\openbox.previous`. Your data directory is never part of the swap. See [Updating](/updating/) for the general update flow.
+The in-app update **check** works on Windows, but the verified **install** step is implemented for the AppImage only; on Windows it returns "Automatic updates require an installed OpenBox copy." Update by downloading the newer Windows archive for your architecture (`OpenBox-x86_64-windows.zip` or `OpenBox-arm64-windows.zip`), extracting it, and running that release's installer from the extracted tree with `powershell -ExecutionPolicy Bypass -File .\OpenBox\scripts\install.ps1`. The installer verifies the archive and keeps the previous tree at `share\openbox.previous`. Your data directory is never part of the swap. See [Updating](/updating/) for the general update flow.
 
 ## Emulators and games on Windows
 
 Emulator support is not Linux-specific. Every bundled emulator definition carries its Windows executable name, so adapter detection, resume-state capture, and the Launch check audit work with Windows builds of Dolphin, RetroArch, PCSX2, RPCS3, Cemu, melonDS, PPSSPP, Vita3K, xemu, Xenia, and the others the matrix lists. See [Emulators and launching](/guides/emulators-and-launching/) and the [Hardware matrix](/reference/hardware-matrix/).
 
-Windows games launch through the game's own executable or through an emulator, exactly as on Linux. Controller support, save-state capture, screenshots, and portable library paths behave identically.
+Windows games launch through the game's own executable or through an emulator, exactly as on Linux. Controller support, save-state capture, and portable library paths behave the same. Screenshot capture is the exception: it has no Windows implementation, because the capture backends are Linux and macOS tools.
 
 ## Storefronts on Windows
 
-Since 1.17.0, the **Storefront Manager** dialog imports installed GOG Galaxy, EA app, and Ubisoft Connect games natively, alongside the existing Steam and Epic imports. **Import GOG**, **Import EA app**, and **Import Ubisoft Connect** read each launcher's registry entries and manifests offline, merge by the launcher's provider id, and never duplicate a game on a second import.
+Since 1.17.0, the **Storefront Manager** dialog imports installed GOG Galaxy, EA app, and Ubisoft Connect games natively, alongside the existing Steam, Heroic, and Epic imports. Heroic import and its auto-import checkbox work on Windows (they are not offered on macOS). **Import GOG**, **Import EA app**, and **Import Ubisoft Connect** read each launcher's registry entries and manifests offline, merge by the launcher's provider id, and never duplicate a game on a second import.
 
 GOG runs the executable directly (with the executable required to stay inside the install folder), so the Galaxy overlay and Galaxy cloud saves do not start. EA and Ubisoft launch through their registered `origin2://` and `uplay://` handlers; if the launcher is uninstalled, the game stays in the library but will not launch until the handler returns. The manual imports cover installed games only: owned-but-uninstalled catalogs and Xbox PC package scanning are not included. Since 1.18.0 each of the three sources also has an opt-in **Auto-import GOG on startup**, **Auto-import EA app on startup**, or **Auto-import Ubisoft Connect on startup** checkbox in the same dialog, off by default, so a startup scan can refresh the Windows library. See [Import sources](/integrations/import-sources/) and [Storefront Manager](/guides/storefront-manager/).
 
@@ -203,7 +207,7 @@ GOG runs the executable directly (with the executable required to stay inside th
 | `running scripts is disabled on this system` | Run the installer, uninstaller, or launcher with `powershell -ExecutionPolicy Bypass -File .\OpenBox\scripts\install.ps1`, or set the execution policy for your user. |
 | `The release public key does not match the pinned trust anchor` | The release key changed or the download was tampered with. Install only from the project's GitHub releases, or pass `-PublicKeyPath` if you deliberately mirror a different key. |
 | The window does not open | Run `openbox --web` from a terminal and open the printed `http://127.0.0.1:PORT/` URL. The printed URL carries no token, so take the value from `server.token` in the data directory, send it in the `X-OpenBox-Token` header for API calls, or append it as `?token=<value>` in the browser URL. |
-| `native_host is missing ... falling back` | The WebView2 host has not been built. Build it as described above, or ignore it and use the browser app window. |
+| `native_host is missing ... falling back` | No host in the share directory. In a source checkout, build it or save the standalone native-host release asset as `native_host.exe` in the repo root, as described above, or ignore it and use the browser app window. |
 | WebView2 host exits immediately | Install or repair the WebView2 runtime, then re-run `openbox-native`. The exit code and warning are printed to the console. |
 | `openbox` is not recognized | The install folder is not on your `PATH` yet. Open a new terminal after installing, or run `%LOCALAPPDATA%\OpenBox\share\openbox\openbox.cmd`. |
 | A second launch does not open a new window | That is the single-instance rule: the running window is focused instead. Different data directories run independently. |
@@ -215,9 +219,11 @@ More at [Troubleshooting startup and browser](/guides/troubleshooting/startup-an
 Windows runs the application, the library, the emulators, and the native window. The distribution-level integrations remain Linux:
 
 - AppImage and Flatpak packaging, and the built-in updater's AppImage path.
-- gamescope presets and Steam Deck / handheld tuning, including Game Mode.
+- gamescope presets, MangoHud, and Steam Deck / handheld tuning, including Game Mode.
+- The Wine and Proton manager, Faugus Launcher, and Lutris import.
 - XDG desktop entries, `sudo make install`, and distro packaging.
 - Flathub-aware emulator management.
+- The bubblewrap plugin sandbox. On Windows a plugin runs only when you trust that exact package in the Plugins manager, or set `OPENBOX_ALLOW_UNSANDBOXED_PLUGINS=1` for trusted local plugins.
 
 See [Steam Deck](/steam-deck/) for the handheld workflow and [Compare](/compare/) for the platform matrix.
 

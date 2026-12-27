@@ -260,18 +260,29 @@ Launch starts the process in its own session group. Before launch, the game's pl
 - the working directory from a plugin is not a directory,
 - archive extraction fails.
 
-The **Running** dialog lists active sessions with PID, start time, paused state, and actions: Pause/Resume, Restart, Exit (SIGTERM), and Force close (SIGKILL, with a confirmation that unsaved progress may be lost). Session tracking modes (Settings, default per-game override possible) control when a session is considered ended:
+The **Running now** button opens the **Running Games** dialog, which lists active sessions with PID, start time, paused state, and actions: Pause/Resume, Restart, Exit (SIGTERM), and Force close (SIGKILL, with a confirmation that unsaved progress may be lost). Session tracking modes (**Default session tracking mode** in Settings > Launching, with a per-game override possible) control when a session is considered ended:
 
 - **Default** / **Process**: wait for the direct child process.
 - **Original process**: wait for the originally spawned PID.
 - **Install folder**: track processes whose cwd is inside the game's install folder or path parent.
 - **Process name**: track processes matching a name. The name comes from the per-game `tracking_process_name` field (set in Edit metadata); when unset, it defaults to the game file stem.
 
-Tracking start delay (0-600 s) and poll frequency (0.5-60 s) are configurable. When a session ends, play time and history record (if tracking is enabled, history keeps the last 500 sessions), progress automation runs, save backups on close and OBS auto-attach fire if enabled, and the TDP restore applies. A session that exits immediately (under 5 seconds) with a nonzero code shows "Session failed" with the exit code and a hint to check the Launch command and emulator install. Restart relaunches the same game with the same stable ID.
+Tracking start delay (0-600 s) and poll frequency (0.5-60 s) are configurable. Tracking follows the game past an early-exiting launcher or URI opener (`steam://`, `heroic://`, `xdg-open`, `open`, `cmd /c start`): when the wrapper exits, OpenBox watches for the real game process under the game's install directory and waits for it to finish before recording playtime or running on-close save backups. Process identity is checked with start tokens, so a reused PID is not mistaken for your game, and a session that could not be observed does not record phantom playtime or trigger backups. When a session ends, play time and history record (history keeps the last 2,000 entries), progress automation runs, the enabled on-close Save Vault snapshot and ZIP save backup run natively in the Rust server, and the TDP restore applies. The session recap then reports the checkpoint, Save Vault, and ZIP outcomes for that launch. A session that exits immediately (under 5 seconds) with a nonzero code shows "Session failed" with the exit code and a hint to check the Launch command and emulator install. Restart relaunches the same game with the same stable ID.
 
 Storefront clients (Steam, Heroic, Lutris) can be shut down after a session ends (**Close storefront clients after a session ends**), launched with `-shutdown` or `flatpak kill` depending on how they were installed.
 
 A missing launch command, missing profile, or non-executable game fails before a process is started. Check the detail pane's command and emulator installation when a session fails; see [Troubleshooting](/guides/troubleshooting/).
+
+## Quick Resume checkpoints
+
+Quick Resume capture is armed on normal Play only for adapters with a capture template. The verified checkpoint pair is **RetroArch and MAME** (ScummVM also declares a capture template; Dolphin, DuckStation, PCSX2, PPSSPP, and RPCS3 are load-only, with no automatic capture). Leave the **Quick Resume** capture toggle on in Settings > Sessions & Saves and set **Resume states kept per game** (`state_retention`, 1-20) there.
+
+- **RetroArch** captures through an isolated `--appendconfig {state_config}` across all 23 bundled definitions. A legacy `-s {state_path}` template is refused before launch, because `-s` sets battery SRAM, not a save state.
+- **MAME** captures with `-autosave -state_directory {state_dir}` on normal Play (clean boot) and loads only on explicit Resume, with `-state {state_name}`.
+- A clean, reliably tracked exit promotes a SHA-256-verified rolling checkpoint under `<data-dir>/resume_states/`. Normal Play never loads it by itself; **Resume checkpoint** loads the exact checkpoint selected.
+- Resume refuses, with no silent fallback to a clean boot or a different checkpoint, when the exit was unclean, the checkpoint file changed or is corrupt, the adapter or core is stale, the expected capture id no longer matches, or RetroAchievements Hardcore mode is on.
+
+See [Quick Resume and Moments](/guides/sessions-saves-and-backups/quick-resume-moments/) for the full flow, state slots, and quit-reminder bookmarks for games without a checkpoint.
 
 ## Online play (RetroArch netplay lobby)
 

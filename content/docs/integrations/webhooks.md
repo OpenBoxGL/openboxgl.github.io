@@ -13,7 +13,7 @@ OpenBoxGL delivers signed JSON events to your own webhook endpoints when library
 | Max URL length | 2048 characters |
 | Delivery attempts | 1..5 per config (default 3) |
 | Timeout per attempt | 1..15 seconds (default 5) |
-| Queue | 128 pending items per pool (cap 1024), 4 delivery workers |
+| Queue | 128 pending deliveries in one bounded queue; each delivery runs as its own async task, with no fixed worker pool |
 | Envelope size | 64 KiB (`MAX_ENVELOPE_BYTES`) |
 | Secret | optional; when set, deliveries carry `X-OpenBox-Signature` |
 
@@ -70,7 +70,7 @@ assert mac.hexdigest() == provided_signature
 
 - Scheme must be `https` by default. Plain `http` is refused unless `OPENBOX_ALLOW_HTTP_WEBHOOKS=1` is set for trusted local testing.
 - No embedded credentials, no fragments, port within 1..65535.
-- The host must resolve; unspecified, multicast, link-local, and reserved addresses are rejected.
+- The host must resolve to a public address. Private LAN targets (for example `192.168.x.x` or `10.x.x.x`), plus unspecified, multicast, link-local, CGNAT, documentation, and reserved addresses, are rejected with `"Webhook URLs may only target public addresses."` A webhook receiver on your own network therefore cannot be targeted directly; use a public HTTPS endpoint or a loopback test target.
 - Loopback destinations must not be the running OpenBoxGL server (matched by port and by a live TCP probe), so the app cannot webhook itself into a loop.
 
 ## Delivery behavior
@@ -78,7 +78,7 @@ assert mac.hexdigest() == provided_signature
 - A matching enabled config receives the envelope for every subscribed event.
 - Retryable statuses: 408, 425, 429, and any 5xx. Backoff is exponential (1, 2, 4, 8 seconds); a `Retry-After` header raises the wait as a floor, capped at 30 seconds.
 - Redirects (3xx) are a terminal failure: a redirected request is never followed, because following would send the signed payload to an unvalidated destination.
-- Response bodies are drained with a bounded read (4 KiB) and discarded; the response body, resolved addresses, and credentials are never surfaced.
+- Response bodies are not read or surfaced; only the status (and `Retry-After` on retryable failures) is used. Resolved addresses and credentials are never surfaced either.
 - A full delivery queue drops the event with a failure notification (`"Webhook delivery queue is full; the event was dropped."`).
 - Delivery results update the config's `last_status`, `last_error`, `last_sent_at`, `last_delivery_at`; terminal failures also emit an error notification with a `webhook:<event_id>` dedupe key.
 
@@ -118,7 +118,7 @@ The signature covers the exact transmitted body bytes, so read the raw request b
 ## Security notes
 
 - Keep webhook endpoints private: anyone with read access to your endpoint can see game names and play times.
-- A webhook URL points somewhere on the internet (or a loopback test target). It sends game/library metadata, never credentials.
+- A webhook URL points at a public internet address (or a loopback test target); private LAN addresses are rejected. It sends game/library metadata, never credentials.
 - Secrets are stored locally, preserved through `secret_set`, and never returned by GET responses.
 - Inspect failure notifications; a repeatedly failing endpoint means your automation is silently missing events.
 

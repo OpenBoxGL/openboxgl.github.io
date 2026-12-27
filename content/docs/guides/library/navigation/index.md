@@ -14,7 +14,7 @@ Since OpenBox 1.8.0, the library grid and list view support full keyboard and ga
 
 ## Gamepad and the controller map
 
-Gamepad input runs through a configurable controller map (Settings → Controller). Each mapped action (`play`, `back`, `favorite`, `random`, `page_left`, `page_right`, `pause`, `menu`) can be bound to a button number (0–31) with edge detection, so held buttons don't repeat. The controller bench tab visualizes live gamepad input so you can verify bindings without launching a game.
+Gamepad input runs through a configurable controller map (Settings → Controller). Each mapped action (`play`, `back`, `favorite`, `random`, `page_left`, `page_right`, `pause`, `menu`) can be bound to a button number (0–31) with edge detection, so held buttons don't repeat. The controller bench panel in Settings → Controller visualizes live gamepad input so you can verify bindings without launching a game.
 
 ## Hash routing
 
@@ -34,7 +34,7 @@ Open a game's screenshots to view them in a lightbox with previous/next navigati
 
 ## Mood Match adaptive theming (v1.9.0)
 
-When `mood_match_enabled` is on, selecting a game tints the surrounding UI from its cover palette (`applyMoodForGame` in `static/mood.js:172`); Big Box follows only when its own mood toggle is also on. Without a cover — or with the toggle off — the theme stays neutral. See [Discovery](/guides/discovery/) for the picker surfaces that pair with it.
+When `mood_match_enabled` is on, selecting a game tints the surrounding UI from its cover palette (`applyMoodForGame` in `static/mood.js`); Big Box follows only when its own mood toggle is also on. Without a cover, or with the toggle off, the theme stays neutral. See [Discovery](/guides/discovery/) for the picker surfaces that pair with it.
 
 ## See also
 

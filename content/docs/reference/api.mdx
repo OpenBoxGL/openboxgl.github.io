@@ -66,6 +66,8 @@ Most API handlers return JSON objects. Since 2.0 every error is served as `appli
 | `403` | `{"error":"Unauthorized"}`; missing or wrong token on a known protected route |
 | `429` | `{"error":"Too many authentication failures. Try again later.", "code":"RATE_LIMITED"}`; 10 auth failures in 60 seconds per IP, with `Retry-After` |
 | `404` | `{"error":"Not found"}` or a route-specific error for unknown routes or missing games/media/documents, after authentication |
+| `405` | `METHOD_NOT_ALLOWED` with `Allow: GET, POST`; only GET and POST are served |
+| `504` | `REQUEST_TIMEOUT`; the handler did not finish within 30 seconds |
 | `409` | Required local prerequisite is missing (for example, the metadata database has not been downloaded) |
 | `416` | Invalid byte range on media |
 | `503` | `{"error":"OpenBox library data needs recovery before this operation can continue."}` when the state file is corrupt |
@@ -81,9 +83,9 @@ Each group has its own reference page with per-endpoint cards.
  label="REST API route groups"
  items={[
   { href: '/reference/api/overview/', title: 'Overview and contract', eyebrow: 'shared', description: 'Loopback boundary, authentication, body limits, and the common error envelope every route follows.' },
-  { href: '/reference/api/library-and-settings/', title: 'Library and settings', eyebrow: 'crud', description: 'Library, settings, profiles, running sessions, history, launch, playlists, filter presets.' },
+  { href: '/reference/api/library-and-settings/', title: 'Library and settings', eyebrow: 'crud', description: 'Library, Continue shelf pins, settings, profiles, running sessions, history, launch, playlists, filter presets.' },
   { href: '/reference/api/automation/', title: 'Automation', eyebrow: 'events', description: 'Queue, tags, notifications, webhooks, the launcher menu, and import exclusions.' },
-  { href: '/reference/api/content-and-imports/', title: 'Content and imports', eyebrow: 'media', description: 'Imports, metadata, media, emulators, storefronts, Gameyfin, discovery, and the health audit.' },
+  { href: '/reference/api/content-and-imports/', title: 'Content and imports', eyebrow: 'media', description: 'Imports (including Epic, LaunchBox, and ES-DE), metadata matches, media, emulators, storefronts, Gameyfin, discovery, and the health audit.' },
   { href: '/reference/api/saves-and-operations/', title: 'Saves and operations', eyebrow: 'protect', description: 'Save discovery/backup/restore, library backups, statistics sync, save tools, high scores, OBS, and links to catalog sync.' },
   { href: '/reference/api/one-eleven/', title: 'API 1.11 additions', eyebrow: 'release', description: 'Quick Resume, Moments, clips, Time Machine, Backlog Radio, Household, Arcade kiosk, Steam Bridge, ES-DE, SteamGridDB, and trophies.' },
   { href: '/reference/api/one-twelve/', title: 'API 1.12 additions', eyebrow: 'release', description: 'Smart collections, Game Story, per-game launch environment, scheduled backups, and the SQLite default threshold.' },
@@ -95,6 +97,7 @@ Each group has its own reference page with per-endpoint cards.
   { href: '/reference/api/two-zero/', title: 'API 2.0 changes', eyebrow: 'release', description: 'The public /api/v2 contract, the retired /api/v1 bridge, the /api/host channel, problem-details errors, migration, portable-library move, integrity, compat report, and version routes.' },
   { href: '/reference/api/two-one/', title: 'API 2.1 changes', eyebrow: 'release', description: 'The v2-only dispatch, retired-surface 410 documents, the cursor jobs panel, and backup format 1 write retirement.' },
   { href: '/reference/api/three-zero/', title: 'API 3.0 changes', eyebrow: 'release', description: 'The Rust backend, Save Vault, Achievement Trail, Deal Radar, Time Capsules, Milestones, Backlog Itinerary, and the version runtime field.' },
+  { href: '/reference/api/screenscraper-and-export/', title: 'ScreenScraper and export', eyebrow: 'media', description: 'Per-ROM-hash ScreenScraper scraping and library export.' },
   { href: '/reference/api/local-admin/', title: 'Local administrator', eyebrow: 'admin', description: 'Updates, shutdown, state recovery, desktop integration, themes, plugins, premium read models.' },
  ]}
 />

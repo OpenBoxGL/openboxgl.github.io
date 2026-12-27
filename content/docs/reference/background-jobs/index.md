@@ -3,7 +3,7 @@ title: Background jobs
 description: Observable states, retry limits, replacement, cancellation, and volatility.
 ---
 
-Background work in OpenBoxGL runs through the durable **Operation Service** in `crates/openbox-store/src/operations.rs`. Operations are persisted to `operations.json` plus one `operations_items/<job_id>.json` per job, surviving application restarts and supporting progress streaming, cancellation, retries, and resume flows. The Python `crates/openbox-store/src/operations.rs` path remains only for `OPENBOX_BACKEND=python`.
+Background work in OpenBoxGL runs through the durable **Operation Service** in `crates/openbox-store/src/operations.rs`. Operations are persisted to `operations.json` plus one `operations_items/<job_id>.json` per job, surviving application restarts and supporting progress streaming, cancellation, retries, and resume flows. The Python mirror (`pkg/state/operations.py`) remains only for `OPENBOX_BACKEND=python`.
 
 ## The operation object
 
@@ -31,14 +31,14 @@ Every submitted operation is recorded with these fields:
 | `can_resume` | Whether the job can be resumed right now |
 | `input` | Context-specific parameters, with secrets redacted |
 | `checkpoint` | Resume checkpoint data |
-| `result` | Result counters, normalised to `added`, `merged`, `skipped`, `excluded`, `failed`, `completed`, `downloaded` |
+| `result` | The job's result object, stored as returned while it fits in 64 KiB. Oversized results are compacted to a summary that keeps the counters `added`, `merged`, `skipped`, `excluded`, `failed`, `completed`, `downloaded`, `updated`, `bytes`, `pruned`, `trimmed`, and `files`, plus `counts`, flags, and a failure sample |
 | `error` | Error object on failure (`code`, `message`, `request_id`) |
 
 Progress is flat: `phase`, `current`, `total`, and `message` are top-level keys, and there is no `unit` field.
 
 ## Supported operation types
 
-Jobs carry a dotted `type`: `setup.scan`, `setup.revalidate`, `setup.commit`, `metadata.db_sync`, `metadata.match_preview`, `metadata.match_auto`, `metadata.apply`, `metadata.media_auto`, `media.bulk_download`, `media.cleanup`, `media.memories_import`, `emulator.install`, `emulator.update`, `gameyfin.install`, `saves.scan`, `saves.backup`, `saves.restore`, `library.backup`, `library.restore`, `library.export`, `screenscraper.match`, `screenscraper.apply`, `steamgrid.match`, `steamgrid.apply`, `storefront.auto_import`, `storefront.scan`, `clips.reel`, `cloud.sync`, `updater.install`, `trail.refresh`, and `itinerary.igdb`. The legacy job-name map was removed in 2.1; the v2 list returns typed rows. At most `MAX_OPERATIONS=100` operations are retained.
+Jobs carry a `type`, usually dotted: `setup.scan`, `setup.revalidate`, `setup.commit`, `health.scan`, `metadata.db_sync`, `metadata.match_preview`, `metadata.match_auto`, `metadata.apply`, `metadata.media_auto`, `media.bulk_download`, `media.memories_import`, `emulator.install`, `emulator.update`, `saves.scan`, `saves.backup`, `saves.restore`, `library.backup`, `library.restore`, `library.export`, `library.dna_rebuild`, `screenscraper.match`, `screenscraper.apply`, `steamgrid.match`, `steamgrid.apply`, `storefront.auto_import`, `storefront.scan`, `cloud.sync`. Three types keep legacy non-dotted spellings: `gameyfin_install`, `updater_install`, and `reel`. A job name with no mapped type falls back to `setup.scan`, so a few jobs (for example the itinerary planner and Steam stats sync) report a type that does not describe them; the `title` is the reliable label. There is no `media.cleanup`, `trail.refresh`, or `itinerary.igdb` type: media cleanup runs synchronously in its request, and Trail refresh reports `metadata.apply`. At most `MAX_OPERATIONS=100` operations are retained.
 
 Workers run as Tokio blocking tasks behind a semaphore with 4 concurrent slots (`DEFAULT_MAX_WORKERS=4`). Live status and incremental events stream to the frontend over Server-Sent Events (SSE) via `/api/v2/events`.
 
@@ -59,14 +59,14 @@ queued -> running -> cancelling -> cancelled
 - **`done`**: Operation completed successfully.
 - **`partial`**: Operation completed with some skipped or non-fatal item errors.
 - **`error`**: Unrecoverable failure occurred.
-- **`interrupted`**: Process restart occurred while job was in flight. Can be resumed or retried via `POST /api/v2/jobs/resume` or `POST /api/v2/jobs/retry` (both accept `job_id` in the JSON body).
+- **`interrupted`**: Process restart occurred while job was in flight. It can always be retried. Resume is narrower: only checkpoint-policy types (`setup.scan`, `setup.revalidate`, `metadata.match_preview`, `metadata.apply`, `media.bulk_download`, `saves.scan`, and `media.cleanup` if one ever exists) with a non-empty `checkpoint` report `can_resume: true`; every other type is retry-only. `POST /api/v2/jobs/resume` and `POST /api/v2/jobs/retry` both accept `job_id` in the JSON body and refuse with a conflict error when the job is not eligible.
 
 ## Durability & Recovery (`operations.json`)
 
 All operations are persisted atomically to `operations.json` in the data directory, with per-job item rows under `operations_items/<job_id>.json`.
 - On startup, any operation previously left in `running`, `queued`, or `cancelling` state is automatically marked `interrupted`.
 - The **Activity drawer** (`#activityButton`) displays live and historical operations.
-- Interrupted jobs can be cleanly retried or resumed without duplicating finished work.
+- Interrupted jobs can be retried, and checkpoint-eligible ones (see above) can be resumed from their checkpoint instead of starting over.
 
 ## Durable media queue
 
@@ -77,8 +77,8 @@ The media automation queue is a separate durable worker rather than an Operation
 - `GET /api/v2/jobs`: Cursor-paginated operations (`limit`, `cursor`, `type`/`type_filter`, `state`/`state_filter`, `root_job_id`, `group_by`).
 - `GET /api/v2/jobs/items`: Paginated list of operation items for a specific job (`?job_id=`).
 - `POST /api/v2/jobs/cancel`: Cancels an in-flight operation (accepts `job_id` in JSON body).
-- `POST /api/v2/jobs/retry`: Retries a failed or interrupted operation (accepts `job_id` in JSON body).
-- `POST /api/v2/jobs/resume`: Resumes an interrupted operation (accepts `job_id` in JSON body).
+- `POST /api/v2/jobs/retry`: Retries an operation in a terminal state (`done`, `partial`, `error`, `cancelled`, or `interrupted`); accepts `job_id` in JSON body.
+- `POST /api/v2/jobs/resume`: Resumes an interrupted operation, only when `can_resume` is true (checkpoint-policy type with a checkpoint); accepts `job_id` in JSON body.
 - `GET /api/v2/events`: SSE stream of real-time operation state and progress updates.
 - `GET /api/jobs` and `GET /api/v1/jobs`: Retired. They return `410` (`API_VERSION_REQUIRED` or `V1_API_REMOVED`); use `/api/v2/jobs`.
 

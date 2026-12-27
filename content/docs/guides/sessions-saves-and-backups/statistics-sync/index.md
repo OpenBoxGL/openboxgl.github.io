@@ -8,7 +8,7 @@ OpenBoxGL merges play statistics between machines through any mounted folder, Sy
 ## Set it up
 
 1. In **Settings → Integrations**, set **Mounted cloud folder** to the absolute path of the mounted folder (for example `/mnt/cloud/openbox`).
-2. Click **Sync statistics now** to run a merge immediately. The Python fallback also runs a merge after each session; the 3.0 Rust server does not currently call that hook, so use the button until it is wired.
+2. Click **Sync statistics now** to run a merge immediately. In the Rust server this manual step is the only trigger; the Python fallback also runs a merge after each session.
 3. Configure the same folder on another machine to merge stats there.
 
 ## What syncs and how conflicts resolve
@@ -29,7 +29,7 @@ Deleted local games are **never resurrected**: games present only in the cloud f
 | Problem | Cause / fix |
 | --- | --- |
 | `"Configure a mounted cloud sync folder first."` | No `cloud_folder` set in Settings; point it at a mounted, writable path. |
-| Sync does nothing after a session | Check the folder is mounted and the file is writable; look for sync errors in the diagnostic log. |
+| Sync does nothing after a session | That is expected in the Rust server: press **Sync statistics now**. If a manual sync fails, check the folder is mounted and the file is writable, and look for sync errors in the diagnostic log. |
 | Stats reappear after deleting a game | Deletion does not remove the cloud file's entry for that game. Run a sync after deletion so the merged output drops it. |
 
 ## Catalog sync

@@ -23,6 +23,8 @@ flowchart TB
         Store["openbox-store<br/>library.json schema 7, operations, SQLite read model"]
         Domains["openbox-imports, openbox-metadata, openbox-emulators,<br/>openbox-discovery, openbox-sync, openbox-integrations"]
         Platform["openbox-platform, openbox-io, openbox-core, openbox-plugins"]
+        Cli["openbox-cli<br/>binary entry, CLI flags, scheduler ticks"]
+        ParityTests["openbox-parity-tests<br/>cross-crate lifecycle harnesses (test only)"]
         Http --> Runtime
         Http --> Domains
         Runtime --> Store
@@ -33,7 +35,7 @@ flowchart TB
 
 ## 1. Rust server, zero bundled CPython
 
-`openbox-server` is built from the Cargo workspace in `crates/` (15 crates, 170 migrated backend modules, 417 HTTP endpoints: 413 public `/api/v2/*` plus 4 `/api/host/*`). It uses Tokio, Axum/Hyper, `rusqlite` for the derived read model, and `ed25519-dalek` for release verification. The AppImage, Flatpak, Windows zips, and the macOS `.app` ship this binary directly; no Python interpreter is bundled.
+`openbox-server` is built from the Cargo workspace in `crates/` (15 crates, 171 migrated backend modules, 418 HTTP endpoints: 414 public `/api/v2/*` plus 4 `/api/host/*`). It uses Tokio, Axum/Hyper, `rusqlite` for the derived read model, and `ed25519-dalek` for release verification. The AppImage, Flatpak, Windows zips, and the macOS `.app` ship this binary directly; no Python interpreter is bundled.
 
 - Binds to `127.0.0.1` only, on an ephemeral port or `OPENBOX_PORT`.
 - Publishes `server.port`, `server.token`, and `native-host-flags` in the data directory with owner-only permissions.
@@ -48,20 +50,20 @@ The native hosts are deliberately thin:
 
 | Platform | Host | Webview | Server supervision |
 | --- | --- | --- | --- |
-| Linux | `native_host.c` | WebKitGTK 4.1 / GTK 3 | `fork` + `setpgid`, `execl(openbox-server --no-browser)`, inotify boot watch, process-group shutdown |
-| Windows | `native_host_win.c` | WebView2 / Win32 | `CreateProcessW` in a job object, graceful `/api/host/shutdown`, `TerminateJobObject` backstop |
-| macOS | `native_host_mac.m` | WKWebView / AppKit | `posix_spawn` with process group, `DISPATCH_PROC_EXIT` monitor, 0600 `AF_UNIX` socket |
+| Linux | `native/native_host.c` | WebKitGTK 4.1 / GTK 3 | `fork` + `setpgid`, `execl(openbox-server --no-browser)`, inotify boot watch, process-group shutdown |
+| Windows | `native/native_host_win.c` | WebView2 / Win32 | `CreateProcessW` in a job object, graceful `/api/host/shutdown`, `TerminateJobObject` backstop |
+| macOS | `native/native_host_mac.m` | WKWebView / AppKit | `posix_spawn` with process group, `DISPATCH_PROC_EXIT` monitor, 0600 `AF_UNIX` socket |
 
-All three hosts resolve `openbox-server` in the order `OPENBOX_SERVER_BIN` → bundle/share → `target/release` → `PATH`, and fall back to `python3 web_app.py` only when `OPENBOX_BACKEND=python` is set. They inject `window.openboxNative` for native dialogs, reveal/open-external actions, and window controls, and they use `/api/host/*` for launch, resume, shutdown, and capabilities.
+All three hosts resolve `openbox-server` in the order `OPENBOX_SERVER_BIN` → bundle/share → `target/release` → `PATH`, and fall back to `python3 web_app.py` when `OPENBOX_BACKEND=python` forces it or when no `openbox-server` binary is found. They inject `window.openboxNative` for native dialogs, reveal/open-external actions, and window controls, and they use `/api/host/*` for launch, resume, shutdown, and capabilities.
 
 ## 3. Atomic state store and recovery
 
 `library.json` is the canonical schema 7 state. The store in `crates/openbox-store/src/json_store.rs` provides:
 
-- **Atomic writes:** a temporary file is flushed, fsynced, and atomically renamed; the previous primary is kept as `library.json.bak`.
+- **Atomic writes:** a temporary file is flushed, fsynced, and atomically renamed; `library.json.bak` is a separate-inode copy of the new commit, written before the primary is replaced.
 - **Snapshots:** rotating `library.json.snapshots/<stamp>-<sequence>-<token>.json` files, newest-first, capped at 5. Snapshotting uses hardlinks where possible.
 - **Locking:** an in-process ordered mutex plus a cross-process sidecar lock. Windows uses a byte-range lock; POSIX uses `flock`.
-- **Crash recovery:** a corrupt primary falls back to `.bak`; `POST /api/v2/state/recover` reports what would be recovered and can snapshot first.
+- **Crash recovery:** a corrupt primary raises a corrupt-state error on normal load and is preserved; it does not silently fall back to `.bak`. Recovery is explicit: `POST /api/v2/state/recover` validates `library.json.bak` and writes it through the store.
 - **Schema policy:** schema 7 opens directly. Schema 6 raises `STATE_SCHEMA_TOO_OLD` and is not rewritten on open; `openbox --migrate-library` is the only writer. Schema 1-5 must be opened once on OpenBox 2.1. A schema above 7 raises `STATE_FUTURE_VERSION`.
 
 Active sessions are mirrored to `sessions.json` (format 1) and removed when none remain. The SQLite read model is a projection; deleting it loses nothing.
@@ -75,7 +77,7 @@ Heavy work runs as a durable operation in `crates/openbox-store/src/operations.r
 - The browser polls `/api/v2/jobs` (cursor list) and `/api/v2/jobs/items`, and receives `job.*` progress over `/api/v2/events`.
 - The media automation queue is a separate durable worker in `media-queue.json`, capped at 5,000 items.
 
-**3.0 scheduling note:** the Rust server's hourly maintenance tick currently unlocks due time capsules and refreshes tray recents. It does not call the automatic backup, Save Vault schedule, Deal Radar poll, or health-rescan helpers; use the manual routes (`/api/v2/backup/create`, `/api/v2/saves/vault/snapshot`, `/api/v2/deals/refresh`, `/api/v2/library/health/scan`) until those schedulers are wired.
+**Scheduling (since 3.1):** a startup maintenance pass plus an hourly tick run the scheduled helpers natively in the Rust server: due Time Capsules unlock, tray recents refresh, Deal Radar polls when due, and the health rescan runs per its setting (`on_startup` on the startup pass, otherwise when due). The hourly tick also runs the automatic library backup and the auto Save Vault pass when they are due. The manual routes (`/api/v2/backup/create`, `/api/v2/saves/vault/snapshot`, `/api/v2/deals/refresh`, `/api/v2/library/health/scan`) remain available.
 
 ## 5. Extension boundaries
 

@@ -3,7 +3,7 @@ title: Troubleshooting plugins
 description: Diagnose plugin launch failures, crashes, and safe mode.
 ---
 
-Plugins are trusted local Python code that runs with your user privileges. When a plugin causes launch or library failures, the first tool is safe mode.
+Plugins are trusted local code, a Python file or a native executable, that runs with your user privileges. When a plugin causes launch or library failures, the first tool is safe mode.
 
 ## Safe mode
 
@@ -18,8 +18,8 @@ OPENBOX_SAFE_MODE=1 openbox
 | Problem | Cause / fix |
 | --- | --- |
 | `"Launch canceled by a plugin."` / plugin error text | A `before_launch` plugin returned `{"cancel": true, ...}`. Remove or fix the plugin, or use safe mode. |
-| `"A plugin returned an invalid launch command."` / `"...invalid working directory."` | A plugin returned structurally wrong output (empty argv, missing `cwd`, nonexistent working directory). Valid JSON that is wrong aborts the launch because launching with a broken command is worse. |
-| Plugin crashes/timeouts | A crashing plugin can never break the app: the child process exits nonzero, times out, or returns invalid JSON, and its result is skipped with a warning. Only `before_launch` structural errors abort. |
+| A `before_launch` result is ignored with a warning | The plugin returned structurally invalid `args`/`cwd` (empty argv, a different executable in `args[0]`, or a working directory outside the allowed roots). The invalid result is discarded and the original launch command runs; only `{"cancel": true}` aborts a launch. |
+| Plugin crashes/timeouts | A crashing plugin can never break the app: the child process exits nonzero, times out, or returns invalid JSON, and its result is skipped with a warning. A missing hook function or a non-object result is an error frame, not a pass-through. |
 | `"Plugin does not declare the <hook> hook."` | The installed manifest does not list that hook. Reinstall a package that declares it; a hook cannot be called just because the plugin is installed. |
 | `"Plugin does not declare the <capability> capability."` | A storefront, metadata, media, stats, emulator-settings, or discovery entry was requested from a plugin whose manifest lacks that capability. |
 | `"Grant network access to this plugin first."` | A plugin source needs the `network` permission. Grant it in the plugin's permissions dialog; grants can never exceed what the manifest declares. |
@@ -36,14 +36,14 @@ Legacy hooks keep a 5-second budget. Capability hooks get longer: storefront 30 
 ## Repair, reinstall, and removal
 
 - `POST /api/v2/plugins/repair` reinstalls one plugin from its catalog entry (or its recorded local package) without touching settings, stats, or trust. Use it when a plugin's files are damaged but its records are fine.
-- Disabling or removing a plugin deletes the games it imported, stops its cached stats from merging, and clears its settings, trust, permissions, data, credentials, and stats cache. Removal moves the package to `plugins/.removed/<id>-<timestamp>` (recoverable by moving it back).
+- Disabling a plugin stops its hooks, deletes the games it imported, and stops its cached stats from merging, but keeps its settings, trust, permissions, data bag, credentials, and stats cache, so re-enabling restores its behavior. Removing a plugin does all of that and also clears its settings, trust, permissions, data, credentials, and stats cache; removal moves the package to `plugins/.removed/<id>-<timestamp>` (recoverable by moving it back).
 - Capability credentials are stored per plugin and never returned to the browser; `GET /api/v2/plugins/credentials` reports which keys are set. Backups exclude the capability credential store and blank password-format plugin settings, so a restored backup does not reintroduce secrets.
 - Plugin stats merge monotonically into library projections; a stats hook failure leaves the previous values in place.
 
 ## Trust boundary
 
-- Plugins execute in an isolated Bubblewrap (`bwrap`) OS sandbox (`--unshare-all`, `--ro-bind / /`, tmpfs on `/home`, `/tmp`, `/run`, and network disabled).
-- If `bwrap` is missing on the host — always the case on Windows — plugins are skipped unless `OPENBOX_ALLOW_UNSANDBOXED_PLUGINS=1` is set for trusted local environments.
+- On Linux with Bubblewrap (`bwrap`) available, plugins execute in an isolated OS sandbox (`--unshare-all`, `--ro-bind / /`, tmpfs on `/home`, `/tmp`, `/run`, and network disabled).
+- If `bwrap` is missing on the host, which is always the case on Windows and macOS, plugins are skipped unless you trust the plugin individually in the Plugins manager (**Trust and run**, bound to the package's SHA-256 so an update asks again) or set `OPENBOX_ALLOW_UNSANDBOXED_PLUGINS=1` for trusted local environments. Per-plugin trust is the normal route on Windows and macOS.
 - Install only packages you wrote or audited. The bundled catalog is small and documentation-oriented; installing from it still runs local code.
 
 ## See also

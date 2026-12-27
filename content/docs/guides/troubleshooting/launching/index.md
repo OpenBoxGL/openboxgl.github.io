@@ -48,11 +48,11 @@ Manage Emulators stores a managed flag, per-platform overrides, and install/vers
 
 ## The game is marked running but the window is gone
 
-The Running dialog's **Force close** (SIGKILL) ends the session; unsaved progress may be lost. Pause/Resume, Restart, and Exit (SIGTERM) are the gentler options.
+The **Running Games** dialog's **Force close** (SIGKILL) ends the session; unsaved progress may be lost. Pause/Resume, Restart, and Exit (SIGTERM) are the gentler options.
 
 ## Launch check history
 
-The **Launch check** card in the details pane runs the launch check for one game; the library-wide audit runs the same checks across the library. Alongside the report in `cache/launch_audit.json`, a compact rolling history is appended to `<data-dir>/cache/launch_audit.jsonl` so recurring failures can be spotted over time. The history rotates at 5 MiB to `launch_audit.jsonl.1`. Both files are diagnostic only; deleting them removes the trend and last report, not the library or the audit itself.
+The **Launch check** card in the details pane runs the launch check for one game; the library-wide audit runs the same checks across the library. The report is cached in `cache/launch_audit.json`. The rolling `launch_audit.jsonl` history (rotating at 5 MiB to `launch_audit.jsonl.1`) is written only by the Python fallback; the Rust server does not write it, so its absence in a packaged build is normal. Both files are diagnostic only; deleting them removes the trend and last report, not the library or the audit itself.
 
 ## Steam Verify files
 
