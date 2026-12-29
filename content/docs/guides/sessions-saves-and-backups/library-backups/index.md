@@ -23,7 +23,7 @@ The archive is written via a temp file and `os.replace`, then the directory is f
 
 ### Scheduled automatic backups (v1.12.0)
 
-Settings can run the same engine on a weekly schedule: enable **Back up the library automatically each week** (Settings > Sessions & Saves), and the Rust server's hourly maintenance tick runs the backup once seven days have passed since `last_auto_backup` (a missing or unparsable stamp counts as due). Scheduled backups always keep the newest **4** archives. The **Automatic backups kept** field (`backup_auto_keep`, 1-52, default 4) is stored but currently has no effect on scheduled backups. The automatic backup covers the library, settings, media, plugins, and themes, never extension data. Automatic archives are byte-identical to a manual backup in the default format 2, so the restore path below applies unchanged.
+Settings can run the same engine on a weekly schedule: enable **Back up the library automatically each week** (Settings > Sessions & Saves), and the Rust server's hourly maintenance tick runs the backup once seven days have passed since `last_auto_backup` (a missing or unparsable stamp counts as due). Scheduled backups keep the newest archives up to the **Automatic backups kept** field (`backup_auto_keep`, 1-52, default 4). The automatic backup covers the library, settings, media, plugins, and themes, never extension data. Automatic archives are byte-identical to a manual backup in the default format 2, so the restore path below applies unchanged.
 
 ### Backup format 2 (2.0)
 

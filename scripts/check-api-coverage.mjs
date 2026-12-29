@@ -30,38 +30,20 @@ const APP_DIR = process.env.OPENBOX_APP_DIR;
 // ---------------------------------------------------------------- sync mode
 if (process.argv.includes('--sync')) {
   if (!APP_DIR) throw new Error('routes:sync needs OPENBOX_APP_DIR pointing at the OpenBoxGL checkout');
-  const found = new Set();
-
-  async function walk(dir) {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === '.venv' || entry.name === 'node_modules' || entry.name === '__pycache__') continue;
-        await walk(path);
-      } else if (entry.name.endsWith('.py') && !path.includes('/tests/')) {
-        const text = await readFile(path, 'utf8');
-        const re = /@route\(\s*"([A-Z]+)"\s*,\s*(\[[^\]]*\]|"[^"]*")/gs;
-        for (const m of text.matchAll(re)) {
-          // m[1] is the method, m[2] the path specifier (a quoted string or a
-          // one-element list of quoted paths).
-          for (const q of m[2].matchAll(/"([^"]+)"/g)) {
-            if (q[1].startsWith('/api')) found.add(`${m[1]} ${q[1]}`);
-          }
-        }
-      }
-    }
-  }
-  await walk(APP_DIR);
-
-  const keys = [...found].sort();
+  // The Rust app publishes its route table in api_contracts.json (public
+  // /api/v2 routes plus /api/host routes); the pre-3.0 Python @route
+  // decorators this used to scan no longer exist.
+  const contracts = JSON.parse(await readFile(join(APP_DIR, 'api_contracts.json'), 'utf8'));
+  const routes = [...(contracts.host ?? []), ...(contracts.public ?? [])]
+    .map((r) => ({ method: r.method, path: r.path }))
+    .sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
   const payload = {
-    _comment:
-      'Authoritative OpenBoxGL HTTP route table, derived from @route decorators. Regenerate with: npm run routes:sync (requires OPENBOX_APP_DIR).',
-    count: keys.length,
-    routes: keys.map((k) => ({ method: k.split(' ')[0], path: k.slice(k.indexOf(' ') + 1) })),
+    _comment: `Authoritative OpenBoxGL ${contracts.app_version} route table, derived from api_contracts.json (format ${contracts.format}). Regenerate with: OPENBOX_APP_DIR=<path> npm run routes:sync.`,
+    count: routes.length,
+    routes,
   };
   await writeFile(BASELINE, `${JSON.stringify(payload, null, 1)}\n`);
-  console.log(`synced ${keys.length} routes into ${BASELINE}`);
+  console.log(`synced ${routes.length} routes into ${BASELINE}`);
   process.exit(0);
 }
 

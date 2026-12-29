@@ -1,6 +1,6 @@
 {
- "_comment": "Authoritative OpenBoxGL 3.0 route table, derived from api_contracts.json (format 2). Regenerate with: OPENBOX_APP_DIR=<path> npm run routes:sync.",
- "count": 417,
+ "_comment": "Authoritative OpenBoxGL 3.2.0 route table, derived from api_contracts.json (format 2). Regenerate with: OPENBOX_APP_DIR=<path> npm run routes:sync.",
+ "count": 418,
  "routes": [
   {
    "method": "GET",
@@ -781,6 +781,10 @@
   {
    "method": "POST",
    "path": "/api/v2/library/pick"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v2/library/pins"
   },
   {
    "method": "POST",

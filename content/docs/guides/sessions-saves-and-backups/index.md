@@ -65,7 +65,7 @@ Plugin archives deliberately exclude the capability credential store (`plugins/c
 
 Backup archives can be inspected from the API (manifest listing); the CLI also offers `--backup --items a,b --keep N` and `--restore-backup <file>`.
 
-Settings also offers an opt-in **weekly automatic backup** (v1.12.0, **Back up the library automatically each week** in Settings > Sessions & Saves): when enabled, the Rust server's hourly maintenance tick runs the backup once seven days have passed since the last automatic backup (a missing or unparsable stamp counts as due). Scheduled backups always keep the newest **4** archives. The **Automatic backups kept** field (`backup_auto_keep`, 1-52) is stored but currently has no effect on scheduled backups, so changing it does not change retention. Archives are identical to manual ones and land in the same `backups/` folder.
+Settings also offers an opt-in **weekly automatic backup** (v1.12.0, **Back up the library automatically each week** in Settings > Sessions & Saves): when enabled, the Rust server's hourly maintenance tick runs the backup once seven days have passed since the last automatic backup (a missing or unparsable stamp counts as due). Scheduled backups keep the newest archives up to the **Automatic backups kept** field (`backup_auto_keep`, 1-52, default 4). Archives are identical to manual ones and land in the same `backups/` folder.
 
 ### Preview a restore before you restore
 

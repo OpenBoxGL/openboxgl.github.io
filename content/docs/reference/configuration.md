@@ -169,7 +169,7 @@ The Settings dialog saves into `library.json` under `settings`. The save handler
 | `backup_on_close` | `false` | Boolean, creates save backups when session ends |
 | `save_backup_limit` | 10 | 0 to 500, oldest archives trimmed after each backup |
 | `backup_auto_enabled` | `false` | Boolean; opt-in weekly automatic library backup (`library`, `settings`, `media`, `plugins`, `themes`). Since 3.1 the Rust server checks on its hourly maintenance tick (not at startup) and creates the backup when the last one is at least 7 days old. (v1.12.0+) |
-| `backup_auto_keep` | 4 | Stored and validated (1 to 52), but currently has no effect on scheduled backups: the scheduler always keeps the newest 4 automatic archives. Changing this setting does not change scheduled-backup retention. (v1.12.0+) |
+| `backup_auto_keep` | 4 | How many automatic backup archives the scheduler keeps, newest first (1 to 52). (v1.12.0+) |
 | `last_auto_backup` | `""` | Internal timestamp of the last automatic backup; missing or unparsable counts as due — do not edit (v1.12.0+) |
 | `quick_resume_enabled` | `true` | Boolean; enables Quick Resume state capture and restore on state-capable adapters (v1.11.0+) |
 | `session_recap_enabled` | `true` | Boolean; shows the session recap card after a session ends (v1.11.0+) |
